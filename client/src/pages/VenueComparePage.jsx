@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import UserPublicShell from '../components/user/UserPublicShell';
+import WedoraPageBanner from '../components/user/WedoraPageBanner';
 import VenueImage from '../components/VenueImage';
 import { useVenueComparison } from '../context/useVenueComparison';
 import { getVenue } from '../services/venueService';
 
-const formatPrice = (value) => new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-}).format(value || 0);
+const formatPrice = (value) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
 
 const facilityRows = [
   ['Parking', 'Parking'],
@@ -49,71 +48,116 @@ export default function VenueComparePage() {
         if (active) setLoading(false);
       }
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [venueIds]);
 
-  const renderValue = (value) => value === undefined || value === null || value === '' ? 'Not listed' : value;
+  const renderValue = (value) => (value === undefined || value === null || value === '' ? 'Not listed' : value);
 
   return (
-    <main className="venue-management-page comparison-page">
-      <header className="venue-management-heading">
-        <div><p className="eyebrow">A clearer way to choose</p><h1>Compare venues</h1><p>Review listed venue details side by side.</p></div>
-        <div className="comparison-actions">
-          <Link className="secondary-button" to="/venues">Browse venues</Link>
-          {venues.length > 0 && <button className="secondary-button" type="button" onClick={clearVenues}>Clear all</button>}
-        </div>
-      </header>
-      {error && <div className="venue-alert error" role="alert">{error}</div>}
-      {loading && <div className="venue-state">Loading selected venues…</div>}
-      {!loading && venues.length === 0 && !error && (
-        <div className="venue-state"><h2>No venues selected</h2><p>Add up to three venues from the marketplace to compare them here.</p><Link className="primary-button" to="/venues">Explore venues</Link></div>
-      )}
-      {!loading && venues.length > 0 && (
-        <div className="comparison-scroll" role="region" aria-label="Venue comparison" tabIndex="0">
-          <table className="comparison-table">
-            <thead>
-              <tr>
-                <th scope="col">Venue details</th>
-                {venues.map((venue) => (
-                  <th scope="col" key={venue._id}>
-                    <div className="comparison-venue-heading">
-                      <VenueImage src={venue.coverImage} alt={`${venue.venueName} cover`} />
-                      <strong>{venue.venueName}</strong>
-                      <div>
-                        <Link to={`/venues/${venue._id}`}>View details</Link>
-                        <button type="button" onClick={() => removeVenue(venue._id)}>Remove</button>
-                      </div>
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                ['Venue type', (venue) => venue.venueType],
-                ['Location', (venue) => [venue.location, venue.city, venue.state].filter(Boolean).join(', ')],
-                ['Starting price', (venue) => `${formatPrice(venue.startingPrice)} · ${venue.priceType}`],
-                ['Minimum guests', (venue) => venue.minimumGuests],
-                ['Maximum guests', (venue) => venue.maximumGuests],
-                ['Seating capacity', (venue) => venue.seatingCapacity],
-                ['Parking capacity', (venue) => venue.parkingCapacity],
-              ].map(([label, getValue]) => (
-                <tr key={label}><th scope="row">{label}</th>{venues.map((venue) => <td key={venue._id}>{renderValue(getValue(venue))}</td>)}</tr>
-              ))}
-              {facilityRows.map(([label, facility]) => (
-                <tr key={facility}>
-                  <th scope="row">{label}</th>
-                  {venues.map((venue) => (
-                    <td key={venue._id} aria-label={`${label}: ${(venue.facilities || []).includes(facility) ? 'included' : 'not listed'}`}>
-                      {(venue.facilities || []).includes(facility) ? '✓' : '✗'}
-                    </td>
+    <UserPublicShell>
+      <WedoraPageBanner
+        theme="location"
+        tone="duo"
+        image="/images/indian-sangeet-evening.jpg"
+        imageAlt="Indian wedding venue comparison"
+        kicker="Side-by-Side Comparison"
+        title="Compare Wedding Venues"
+        subtitle="Review capacity, pricing, rooms, and facilities across up to three venues."
+        actions={
+          <>
+            <Link className="vv-btn-outline btn-sm" to="/venues">Browse Venues</Link>
+            {venues.length > 0 && (
+              <button className="vv-btn-rose btn-sm" type="button" onClick={clearVenues}>Clear All</button>
+            )}
+          </>
+        }
+      />
+
+      <div className="container py-2 pb-5">
+        {error && <div className="alert alert-danger small" role="alert">{error}</div>}
+        {loading && <div className="vv-card p-5 text-center" style={{ color: 'var(--vv-text-muted)' }}>Loading selected venues…</div>}
+
+        {!loading && venues.length === 0 && !error && (
+          <div className="vv-card p-5 text-center">
+            <h2 className="h4 mb-2">No venues selected yet</h2>
+            <p className="small mb-3" style={{ color: 'var(--vv-text-muted)' }}>
+              Click &ldquo;+ Compare&rdquo; on up to three venues in the marketplace to review them side by side.
+            </p>
+            <Link className="vv-btn-primary" to="/venues">Explore Venues</Link>
+          </div>
+        )}
+
+        {!loading && venues.length > 0 && (
+          <div className="vv-card overflow-hidden">
+            <div className="table-responsive" role="region" aria-label="Venue comparison" tabIndex="0">
+              <table className="table align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col" style={{ minWidth: '180px' }}>Venue Details</th>
+                    {venues.map((venue) => (
+                      <th scope="col" key={venue._id} style={{ minWidth: '230px' }}>
+                        <div className="py-2">
+                          <VenueImage
+                            src={venue.coverImage}
+                            alt={`${venue.venueName} cover`}
+                            style={{ width: '100%', height: '130px', objectFit: 'cover', borderRadius: '8px' }}
+                          />
+                          <strong className="d-block mt-2" style={{ fontFamily: 'var(--vv-font-display)' }}>
+                            {venue.venueName}
+                          </strong>
+                          <div className="d-flex gap-2 mt-2">
+                            <Link to={`/venues/${venue._id}`} className="vv-btn-primary btn-sm py-1 px-2" style={{ fontSize: '0.78rem' }}>
+                              View
+                            </Link>
+                            <button type="button" className="vv-btn-outline btn-sm py-1 px-2" style={{ fontSize: '0.78rem' }} onClick={() => removeVenue(venue._id)}>
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ['Venue Type', (venue) => venue.venueType],
+                    ['Location', (venue) => [venue.location, venue.city, venue.state].filter(Boolean).join(', ')],
+                    ['Starting Price', (venue) => `${formatPrice(venue.startingPrice)} · ${venue.priceType}`],
+                    ['Minimum Guests', (venue) => venue.minimumGuests],
+                    ['Maximum Guests', (venue) => venue.maximumGuests],
+                    ['Seating Capacity', (venue) => venue.seatingCapacity],
+                    ['Parking Capacity', (venue) => venue.parkingCapacity],
+                  ].map(([label, getValue]) => (
+                    <tr key={label}>
+                      <th scope="row" className="small">{label}</th>
+                      {venues.map((venue) => (
+                        <td key={venue._id} className="small">{renderValue(getValue(venue))}</td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </main>
+                  {facilityRows.map(([label, facility]) => (
+                    <tr key={facility}>
+                      <th scope="row" className="small">{label}</th>
+                      {venues.map((venue) => {
+                        const included = (venue.facilities || []).includes(facility);
+                        return (
+                          <td key={venue._id} className="small">
+                            <span className={`vv-status-badge ${included ? 'vv-status-approved' : 'vv-status-rejected'}`}>
+                              {included ? 'Included' : 'Not listed'}
+                            </span>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </UserPublicShell>
   );
 }

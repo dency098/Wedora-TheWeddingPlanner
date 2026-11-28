@@ -9,6 +9,7 @@ const {
   login,
   logout,
   getMe,
+  updateProfile,
 } = require('../controllers/authController');
 const { authMiddleware, authorizeRoles } = require('../middleware/authMiddleware');
 const {
@@ -29,6 +30,7 @@ router.post('/reset-password', otpLimiter, resetPassword);
 router.post('/login', loginLimiter, login);
 router.post('/logout', authMiddleware, logout);
 router.get('/me', authMiddleware, getMe);
+router.patch('/profile', authMiddleware, updateProfile);
 
 router.get('/admin-check', authMiddleware, authorizeRoles('admin'), (req, res) => {
   res.status(200).json({ success: true, message: 'Admin access granted.' });

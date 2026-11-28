@@ -7,6 +7,15 @@ const isObjectId = (value) => mongoose.isValidObjectId(value);
 const publicCateringFilter = { approvalStatus: 'approved', isActive: true };
 
 const validateCateringInput = (body) => {
+  if (!body.contactPerson && body.contactPersonName) {
+    body.contactPerson = body.contactPersonName;
+  }
+  if (!body.contactPhone && body.contactNumber) {
+    body.contactPhone = body.contactNumber;
+  }
+  if (!body.contactEmail && body.emailAddress) {
+    body.contactEmail = body.emailAddress;
+  }
   const errors = {};
   const requiredText = ['companyName', 'contactPerson', 'dietaryType'];
   for (const key of requiredText) {
@@ -41,10 +50,11 @@ const validateCateringInput = (body) => {
 const pickFields = (body, fields) => Object.fromEntries(fields.filter((field) => Object.hasOwn(body, field)).map((field) => [field, body[field]]));
 const editableFields = [
   'venue', 'companyName', 'contactPerson', 'contactPhone', 'contactEmail', 'city', 'area', 'address',
-  'menuPdf', 'description', 'minCapacity', 'maxCapacity', 'destinationCatering', 'dietaryType', 
+  'kitchenAddress', 'menuPdf', 'pdfMenus', 'description', 'minCapacity', 'maxCapacity', 'destinationCatering', 'dietaryType', 
   'pricePerPlate', 'minOrder', 'maxBudget', 'customQuoteAvailable', 'extraTravelCharge', 'serviceCharge',
-  'termsAndConditions', 'cancellationPolicy', 'advancePayment', 'staffingOptions', 'operationalLocations',
-  'yearsOfExperience', 'fssaiLicense', 'awards', 'cateringTypes', 'cuisines', 'foodPreferences',
+  'termsAndConditions', 'cancellationPolicy', 'advancePayment', 'cutleryPolicy', 'staffGuidelines', 'serviceConditions',
+  'policiesChecklist', 'staffingOptions', 'operationalLocations',
+  'yearsOfExperience', 'fssaiLicense', 'fssaiValidityDate', 'awards', 'cateringTypes', 'cuisines', 'foodPreferences',
   'mealTypes', 'eventTypes', 'packages', 'menuItems', 'liveCounters', 'serviceInclusions',
   'additionalServices', 'coverImage', 'gallery', 'capacityPerDay'
 ];
@@ -143,7 +153,12 @@ const deleteCatering = async (req, res, next) => {
 const moderateCatering = async (req, res, next) => {
   try {
     if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid catering ID.');
-    const { approvalStatus, rejectionReason } = req.body;
+    let { approvalStatus, rejectionReason, action } = req.body;
+    if (!approvalStatus && action) {
+      if (action === 'approve') approvalStatus = 'approved';
+      else if (action === 'reject') approvalStatus = 'rejected';
+      else if (action === 'disable') approvalStatus = 'disabled';
+    }
     if (!['approved', 'rejected', 'disabled'].includes(approvalStatus)) {
       return respondError(res, 400, 'Choose approved, rejected, or disabled.');
     }
@@ -186,4 +201,6 @@ module.exports = {
   deleteCatering,
   moderateCatering,
   updateVendorStatus,
+  getAdminCaterings: listAdminCatering,
+  getPublicCaterings: listPublicCatering,
 };

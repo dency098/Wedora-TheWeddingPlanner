@@ -78,7 +78,46 @@ p {
   margin: 0;
 }
 
+.vvh-page,
+.vv-public,
+.vv-portal-content {
+  overflow-x: clip;
+}
+
+[data-wd-reveal='ready'] {
+  opacity: 0;
+  transition: none !important;
+  will-change: opacity, transform;
+}
+
+[data-wd-reveal='ready'][data-wd-dir='left'] {
+  transform: translateX(-50px);
+}
+
+[data-wd-reveal='ready'][data-wd-dir='right'] {
+  transform: translateX(50px);
+}
+
+[data-wd-reveal='ready'][data-wd-dir='up'] {
+  transform: translateY(28px);
+}
+
+[data-wd-reveal='entering'] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: opacity, transform;
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--wd-stagger, 0ms),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--wd-stagger, 0ms) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  [data-wd-reveal='ready'],
+  [data-wd-reveal='entering'] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
   *,
   *::before,
   *::after {

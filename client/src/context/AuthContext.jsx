@@ -26,7 +26,7 @@ export function AuthProvider({ children }) {
       setLoading(true);
 
       try {
-        const response = await api.get('/auth/me');
+        const response = await api.get('/auth/me', { timeout: 3000 });
         if (!cancelled) {
           setUser(response.data.user || null);
         }

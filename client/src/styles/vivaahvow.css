@@ -1,0 +1,1704 @@
+/* ==========================================================================
+   Wedora — User-Side White, Blush Pink & Sky Blue Editorial Design System
+   STRICTLY scoped to .vv-public / .vv-portal / .vv-auth / .vvh-page
+   so Admin & Vendor (.adminkit-dashboard) remain 100% untouched.
+   ========================================================================== */
+
+.vv-public,
+.vv-portal,
+.vv-auth,
+.vvh-page {
+  --vv-white: #FFFFFF;
+  --vv-soft-white: #FFFBFD;
+  --vv-bg: #FFFFFF;
+  --vv-bg-soft: #FFFBFD;
+  --vv-pink: #FFF3F6;
+  --vv-dusty-rose: #FFCED8;
+  --vv-rose: #E5A0B0;
+  --vv-rose-deep: #8A3F54;
+  --vv-plum: #493449;
+  --vv-plum-deep: #372537;
+  --vv-sky: #EFF6FF;
+  --vv-sky-light: #F6FAFF;
+  --vv-powder-blue: #99C2FF;
+  --vv-border-sky: #99C2FF;
+  --vv-sky-deep: #1F4E8C;
+  --vv-peach: #FFBDA3;
+  --vv-peach-soft: #FFF5F0;
+  --vv-peach-text: #7C3D24;
+  --vv-yellow: #FFE1BB;
+  --vv-yellow-soft: #FFF9EF;
+  --vv-yellow-text: #744D18;
+  --vv-lavender: #F6F2FA;
+  --vv-text: #343039;
+  --vv-charcoal: #343039;
+  --vv-text-muted: #6C656E;
+  --vv-muted: #817A83;
+  --vv-border: #EFE8ED;
+  --vv-sage: #EBF5ED;
+  --vv-sage-deep: #2B6139;
+
+  /* Status Palette (Consistent Across All User Pages) */
+  --vv-status-pending-bg: #FEF6E4;
+  --vv-status-pending-border: #F2D69A;
+  --vv-status-pending-text: #8A5A10;
+  --vv-status-success-bg: #EBF5ED;
+  --vv-status-success-border: #C1DEC6;
+  --vv-status-success-text: #2B6139;
+  --vv-status-danger-bg: #FCEBEF;
+  --vv-status-danger-border: #EBBCC8;
+  --vv-status-danger-text: #962D46;
+  --vv-status-confirmed-bg: #493449;
+  --vv-status-confirmed-border: #493449;
+  --vv-status-confirmed-text: #FFFFFF;
+  --vv-status-info-bg: #E6F2F8;
+  --vv-status-info-border: #C9E1ED;
+  --vv-status-info-text: #2F5E7A;
+
+  /* Typography */
+  --vv-font-display: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+  --vv-font-serif: 'Playfair Display', Georgia, serif;
+  --vv-font-editorial: 'Cormorant Garamond', Georgia, serif;
+  --vv-font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Radii, Shadows & Layout */
+  --vv-radius-sm: 8px;
+  --vv-radius-md: 12px;
+  --vv-radius-lg: 16px;
+  --vv-shadow-subtle: 0 4px 16px rgba(49, 34, 52, 0.04);
+  --vv-shadow-card: 0 12px 28px rgba(49, 34, 52, 0.08);
+  --vv-sidebar-width: 266px;
+
+  /* Override legacy CSS custom properties inside user scope only (Zero Brown/Beige) */
+  --color-primary: #493449;
+  --color-secondary: #D9A4B8;
+  --color-background: #FFFBFD;
+  --color-surface: #FFFFFF;
+  --color-text: #343039;
+  --color-text-soft: #6C656E;
+  --color-accent: #BD7894;
+  --color-success: #2B6139;
+  --color-warning: #8A5A10;
+  --color-error: #962D46;
+  --color-border: #EFE8ED;
+  --font-serif: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  background-color: var(--vv-white);
+  color: var(--vv-charcoal);
+  font-family: var(--vv-font-body);
+  line-height: 1.65;
+  overflow-x: hidden;
+}
+
+.vv-public h1,
+.vv-public h2,
+.vv-public h3,
+.vv-public h4,
+.vv-portal h1,
+.vv-portal h2,
+.vv-portal h3,
+.vv-portal h4,
+.vv-auth h1,
+.vv-auth h2,
+.vvh-page h1,
+.vvh-page h2,
+.vvh-page h3,
+.vvh-page h4 {
+  font-family: var(--vv-font-display);
+  color: var(--vv-plum);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Refined Editorial Typography Hierarchy Across User Pages (Excludes Navbar) */
+.vv-portal h1,
+.vv-portal .h1,
+.vv-auth h1,
+.vv-public main .vv-page-banner h1,
+.vv-public main .marketplace-intro h1 {
+  font-family: var(--vv-font-display);
+  font-size: clamp(1.75rem, 2.6vw, 2.35rem);
+  font-weight: 600 !important;
+  line-height: 1.18;
+  color: var(--vv-plum);
+}
+
+.vv-portal h2,
+.vv-portal .h2,
+.vv-portal .h4,
+.vv-auth h2,
+.vv-public main .venue-results-heading h2 {
+  font-family: var(--vv-font-display);
+  font-weight: 600 !important;
+  line-height: 1.24;
+  color: var(--vv-plum);
+}
+
+.vv-portal h3,
+.vv-portal .h5,
+.vv-public main .vv-card h3,
+.vv-public main .vv-card h2 {
+  font-family: var(--vv-font-display);
+  font-weight: 600 !important;
+  line-height: 1.28;
+  color: var(--vv-plum);
+}
+
+.vv-portal p,
+.vv-auth p,
+.vv-public main p {
+  font-family: var(--vv-font-body);
+  font-size: 0.94rem;
+  line-height: 1.65;
+  color: var(--vv-charcoal);
+}
+
+.vv-portal label,
+.vv-portal .form-label,
+.vv-auth label,
+.vv-auth .form-label,
+.vv-public main label,
+.vv-public main .form-label {
+  font-family: var(--vv-font-body);
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--vv-plum);
+  letter-spacing: 0.01em;
+}
+
+.vv-portal .fs-3,
+.vv-portal .fs-4 {
+  font-family: var(--vv-font-display);
+  font-weight: 600;
+  color: var(--vv-plum);
+}
+
+.vv-editorial {
+  font-family: var(--vv-font-editorial);
+}
+
+.vv-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--vv-font-body);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--vv-rose-deep);
+}
+
+.vv-kicker-sky {
+  color: var(--vv-sky-deep);
+}
+
+.vv-kicker-rose {
+  color: var(--vv-rose-deep);
+}
+
+/* Ornamental Indian Wedding Dividers */
+.vv-ornamental-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  margin: 1.5rem 0;
+  color: var(--vv-dusty-rose);
+}
+
+.vv-ornamental-divider::before,
+.vv-ornamental-divider::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  max-width: 140px;
+  background: linear-gradient(90deg, transparent, var(--vv-dusty-rose), transparent);
+}
+
+/* Editorial Buttons */
+.vv-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.62rem 1.35rem;
+  border-radius: var(--vv-radius-sm);
+  background-color: var(--vv-plum);
+  color: #FFFFFF;
+  border: 1px solid var(--vv-plum);
+  font-weight: 500;
+  font-size: 0.9rem;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  transition:
+    background-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-btn-primary:hover,
+.vv-btn-primary:focus-visible {
+  background-color: var(--vv-plum-deep);
+  border-color: #FFCED8;
+  box-shadow: 0 6px 18px rgba(255, 206, 216, 0.45);
+  color: #FFFFFF;
+  transform: translateY(-2px);
+}
+
+.vv-btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.vv-btn-rose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.62rem 1.35rem;
+  border-radius: var(--vv-radius-sm);
+  background-color: #FFCED8;
+  color: var(--vv-plum);
+  border: 1px solid #F2B5C2;
+  font-weight: 500;
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition:
+    background-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-btn-rose:hover,
+.vv-btn-rose:focus-visible {
+  background-color: #F7BAC7;
+  border-color: #EA9FB0;
+  box-shadow: 0 6px 18px rgba(255, 206, 216, 0.48);
+  color: var(--vv-plum-deep);
+  transform: translateY(-2px);
+}
+
+.vv-btn-rose:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.vv-btn-sky {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.62rem 1.35rem;
+  border-radius: var(--vv-radius-sm);
+  background-color: var(--vv-sky);
+  color: var(--vv-sky-deep);
+  border: 1px solid var(--vv-powder-blue);
+  font-weight: 500;
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition:
+    background-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-btn-sky:hover,
+.vv-btn-sky:focus-visible {
+  background-color: #D7EAF4;
+  border-color: #B4D5E6;
+  box-shadow: 0 6px 16px rgba(153, 194, 255, 0.32);
+  color: var(--vv-sky-deep);
+  transform: translateY(-2px);
+}
+
+.vv-btn-sky:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.vv-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1.25rem;
+  border-radius: var(--vv-radius-sm);
+  background-color: #FFFFFF;
+  color: var(--vv-plum);
+  border: 1px solid var(--vv-dusty-rose);
+  font-weight: 500;
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition:
+    background-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-btn-outline:hover,
+.vv-btn-outline:focus-visible {
+  background-color: #FFF3F6;
+  border-color: #FFCED8;
+  box-shadow: 0 5px 15px rgba(255, 206, 216, 0.36);
+  color: var(--vv-plum);
+  transform: translateY(-2px);
+}
+
+.vv-btn-outline:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.vv-btn-danger-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1.15rem;
+  border-radius: var(--vv-radius-sm);
+  background-color: #FFFFFF;
+  color: var(--vv-status-danger-text);
+  border: 1px solid var(--vv-status-danger-border);
+  font-weight: 500;
+  font-size: 0.88rem;
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    box-shadow 240ms ease,
+    color 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-btn-danger-outline:hover {
+  background-color: var(--vv-status-danger-bg);
+  border-color: var(--vv-status-danger-text);
+  box-shadow: 0 5px 14px rgba(152, 48, 66, 0.14);
+  color: var(--vv-status-danger-text);
+  transform: translateY(-2px);
+}
+
+.vv-btn-danger-outline:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+/* Status Badges — Exact Accessible Colors Across All User Pages */
+.vv-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+
+.vv-status-pending,
+.vv-status-booking_requested,
+.vv-status-sent,
+.vv-status-tasting_requested {
+  background-color: var(--vv-status-pending-bg);
+  border-color: var(--vv-status-pending-border);
+  color: var(--vv-status-pending-text);
+}
+
+.vv-status-quotation_sent,
+.vv-status-responded,
+.vv-status-visit_requested,
+.vv-status-visit_scheduled,
+.vv-status-proposed,
+.vv-status-rescheduled,
+.vv-status-revision_requested {
+  background-color: var(--vv-status-info-bg);
+  border-color: var(--vv-status-info-border);
+  color: var(--vv-status-info-text);
+}
+
+.vv-status-accepted,
+.vv-status-tasting_ok,
+.vv-status-approved,
+.vv-status-available {
+  background-color: var(--vv-status-success-bg);
+  border-color: var(--vv-status-success-border);
+  color: var(--vv-status-success-text);
+}
+
+.vv-status-confirmed,
+.vv-status-booking_confirmed,
+.vv-status-completed {
+  background-color: var(--vv-status-confirmed-bg);
+  border-color: var(--vv-status-confirmed-border);
+  color: var(--vv-status-confirmed-text);
+}
+
+.vv-status-rejected,
+.vv-status-cancelled,
+.vv-status-unavailable,
+.vv-status-not_available {
+  background-color: var(--vv-status-danger-bg);
+  border-color: var(--vv-status-danger-border);
+  color: var(--vv-status-danger-text);
+}
+
+/* Cards & Surfaces */
+.vv-card {
+  background-color: #FFFFFF;
+  border: 1px solid #EFE8ED;
+  border-radius: 14px;
+  box-shadow: var(--vv-shadow-subtle);
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms ease,
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-card:hover,
+.vv-card-hover:hover {
+  transform: translateY(-5px);
+  border-color: #FFCED8;
+  box-shadow: 0 14px 30px rgba(73, 52, 73, 0.08), 0 6px 20px rgba(255, 206, 216, 0.28);
+}
+
+.vv-modal-dialog .vv-card:hover {
+  transform: none;
+}
+
+.vv-card-hover {
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms ease,
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-surface-pink {
+  background-color: var(--vv-pink);
+  border: 1px solid var(--vv-dusty-rose);
+}
+
+.vv-surface-soft-pink {
+  background-color: var(--vv-soft-white);
+  border: 1px solid var(--vv-border);
+}
+
+.vv-surface-sky {
+  background-color: var(--vv-sky);
+  border: 1px solid var(--vv-powder-blue);
+}
+
+.vv-surface-lavender {
+  background-color: var(--vv-lavender);
+  border: 1px solid var(--vv-border);
+}
+
+.vv-surface-sage {
+  background-color: var(--vv-sage);
+  border: 1px solid var(--vv-status-success-border);
+}
+
+/* Forms & Tables inside User Scope */
+.vv-public .form-control,
+.vv-public .form-select,
+.vv-portal .form-control,
+.vv-portal .form-select,
+.vv-auth .form-control,
+.vv-auth .form-select,
+.vvh-page .form-control,
+.vvh-page .form-select {
+  border-color: var(--vv-border);
+  border-radius: var(--vv-radius-sm);
+  color: var(--vv-charcoal);
+  background-color: #FFFFFF;
+  min-height: 42px;
+  font-size: 0.92rem;
+  transition: border-color 200ms ease, box-shadow 220ms ease, background-color 200ms ease;
+}
+
+.vv-public .form-control:hover:not(:disabled):not(:focus),
+.vv-public .form-select:hover:not(:disabled):not(:focus),
+.vv-portal .form-control:hover:not(:disabled):not(:focus),
+.vv-portal .form-select:hover:not(:disabled):not(:focus),
+.vv-auth .form-control:hover:not(:disabled):not(:focus),
+.vv-auth .form-select:hover:not(:disabled):not(:focus),
+.vvh-page .form-control:hover:not(:disabled):not(:focus),
+.vvh-page .form-select:hover:not(:disabled):not(:focus) {
+  border-color: #E2CFD9;
+}
+
+.vv-public .form-control:focus,
+.vv-public .form-select:focus,
+.vv-portal .form-control:focus,
+.vv-portal .form-select:focus,
+.vv-auth .form-control:focus,
+.vv-auth .form-select:focus,
+.vvh-page .form-control:focus,
+.vvh-page .form-select:focus {
+  border-color: #F2B5C2;
+  box-shadow: 0 0 0 0.22rem rgba(255, 206, 216, 0.45);
+}
+
+.vv-public .table th,
+.vv-portal .table th {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--vv-plum);
+  background-color: var(--vv-soft-white);
+  border-bottom: 1px solid var(--vv-border);
+}
+
+.vv-public .table td,
+.vv-portal .table td {
+  color: var(--vv-charcoal);
+  border-bottom: 1px solid var(--vv-border);
+  vertical-align: middle;
+}
+
+/* Legacy Class Overrides Strictly Scoped Inside User Side (Zero Brown/Beige) */
+.vv-public .primary-button,
+.vv-portal .primary-button {
+  background-color: var(--vv-plum);
+  color: #FFFFFF;
+  border: 1px solid var(--vv-plum);
+  border-radius: var(--vv-radius-sm);
+  box-shadow: none;
+  transition:
+    background-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-public .primary-button:hover,
+.vv-portal .primary-button:hover {
+  background-color: var(--vv-plum-deep);
+  border-color: #FFCED8;
+  box-shadow: 0 6px 18px rgba(255, 206, 216, 0.44);
+  transform: translateY(-2px);
+}
+
+.vv-public .primary-button:active:not(:disabled),
+.vv-portal .primary-button:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.vv-public .secondary-button,
+.vv-portal .secondary-button {
+  background-color: #FFFFFF;
+  color: var(--vv-plum);
+  border: 1px solid var(--vv-dusty-rose);
+  border-radius: var(--vv-radius-sm);
+  transition:
+    background-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-public .secondary-button:hover,
+.vv-portal .secondary-button:hover {
+  background-color: #FFF3F6;
+  border-color: #FFCED8;
+  box-shadow: 0 5px 15px rgba(255, 206, 216, 0.35);
+  transform: translateY(-2px);
+}
+
+.vv-public .secondary-button:active:not(:disabled),
+.vv-portal .secondary-button:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.vv-public .danger-button,
+.vv-portal .danger-button {
+  background-color: var(--vv-status-danger-bg);
+  color: var(--vv-status-danger-text);
+  border: 1px solid var(--vv-status-danger-border);
+  border-radius: var(--vv-radius-sm);
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    box-shadow 240ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-public .danger-button:hover,
+.vv-portal .danger-button:hover {
+  border-color: var(--vv-status-danger-text);
+  box-shadow: 0 5px 14px rgba(152, 48, 66, 0.14);
+  transform: translateY(-2px);
+}
+
+.vv-public .danger-button:active:not(:disabled),
+.vv-portal .danger-button:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.vv-public .back-link,
+.vv-portal .back-link,
+.vv-public .eyebrow,
+.vv-portal .eyebrow {
+  color: var(--vv-rose-deep);
+}
+
+.vv-public .venue-state,
+.vv-portal .venue-state {
+  background-color: #FFFFFF;
+  border: 1px solid var(--vv-border);
+  border-radius: var(--vv-radius-md);
+  color: var(--vv-charcoal);
+}
+
+.vv-public .venue-alert.error,
+.vv-portal .venue-alert.error {
+  background-color: var(--vv-status-danger-bg);
+  border-color: var(--vv-status-danger-border);
+  color: var(--vv-status-danger-text);
+}
+
+.vv-public .venue-alert.success,
+.vv-portal .venue-alert.success {
+  background-color: var(--vv-status-success-bg);
+  border-color: var(--vv-status-success-border);
+  color: var(--vv-status-success-text);
+}
+
+.vv-public .venue-facility-tags span,
+.vv-public .booking-detail-chips span,
+.vv-portal .venue-facility-tags span,
+.vv-portal .booking-detail-chips span {
+  background-color: var(--vv-soft-white);
+  border: 1px solid var(--vv-border);
+  color: var(--vv-charcoal);
+}
+
+.vv-portal .booking-timeline li:not(:last-child)::after {
+  background-color: var(--vv-powder-blue);
+}
+
+.vv-portal .timeline-marker {
+  border-color: var(--vv-rose);
+}
+
+.vv-portal .timeline-future .timeline-marker {
+  border-color: var(--vv-powder-blue);
+}
+
+.vv-portal .cancel-dialog {
+  background-color: #FFFFFF;
+  border: 1px solid var(--vv-border);
+}
+
+.vv-portal .cancellation-policy {
+  background-color: var(--vv-soft-white);
+  border: 1px solid var(--vv-border);
+}
+
+/* ==========================================================================
+   Page Banners (Public & Subpages)
+   ========================================================================== */
+.vv-page-banner {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--vv-border);
+  padding: 2.75rem 0;
+}
+
+.vv-page-banner--pink {
+  background: linear-gradient(135deg, #FFFFFF 0%, var(--vv-pink) 100%);
+}
+
+.vv-page-banner--sky {
+  background: linear-gradient(135deg, #FFFFFF 0%, var(--vv-sky) 100%);
+}
+
+.vv-page-banner--duo {
+  background: linear-gradient(120deg, var(--vv-soft-white) 0%, #FFFFFF 52%, var(--vv-sky) 100%);
+}
+
+.vv-banner-motif-right {
+  position: absolute;
+  right: 1.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Compact Image-Backed Pastel Decorative Wedora Page Banners */
+.wd-page-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 206, 216, 0.72);
+  padding: 1.3rem 1.75rem;
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  color: #343039;
+  box-shadow: 0 6px 20px rgba(73, 52, 73, 0.05);
+}
+
+.wd-page-banner--compact {
+  padding: 1.05rem 1.5rem;
+  min-height: 102px;
+  margin-bottom: 1.25rem;
+}
+
+.wd-page-banner-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  z-index: 0;
+}
+
+.wd-page-banner-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.wd-page-banner--pink {
+  border-color: rgba(255, 206, 216, 0.85);
+}
+
+.wd-page-banner--pink .wd-page-banner-overlay {
+  background: linear-gradient(
+    100deg,
+    rgba(255, 251, 252, 0.96) 0%,
+    rgba(255, 236, 240, 0.9) 48%,
+    rgba(255, 206, 216, 0.65) 100%
+  );
+}
+
+.wd-page-banner--blue {
+  border-color: rgba(153, 194, 255, 0.55);
+}
+
+.wd-page-banner--blue .wd-page-banner-overlay {
+  background: linear-gradient(
+    100deg,
+    rgba(246, 250, 255, 0.96) 0%,
+    rgba(226, 238, 255, 0.9) 48%,
+    rgba(153, 194, 255, 0.38) 100%
+  );
+}
+
+.wd-page-banner--peach {
+  border-color: rgba(255, 189, 163, 0.55);
+}
+
+.wd-page-banner--peach .wd-page-banner-overlay {
+  background: linear-gradient(
+    100deg,
+    rgba(255, 248, 244, 0.96) 0%,
+    rgba(255, 231, 221, 0.9) 48%,
+    rgba(255, 189, 163, 0.4) 100%
+  );
+}
+
+.wd-page-banner--yellow {
+  border-color: rgba(255, 225, 187, 0.78);
+}
+
+.wd-page-banner--yellow .wd-page-banner-overlay {
+  background: linear-gradient(
+    100deg,
+    rgba(255, 253, 247, 0.96) 0%,
+    rgba(255, 240, 215, 0.9) 48%,
+    rgba(255, 225, 187, 0.44) 100%
+  );
+}
+
+.wd-page-banner--duo {
+  border-color: rgba(255, 206, 216, 0.72);
+}
+
+.wd-page-banner--duo .wd-page-banner-overlay {
+  background: linear-gradient(
+    100deg,
+    rgba(255, 244, 247, 0.96) 0%,
+    rgba(246, 249, 255, 0.9) 50%,
+    rgba(255, 206, 216, 0.56) 100%
+  );
+}
+
+.wd-page-banner-body {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+}
+
+.wd-banner-kicker {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--vv-font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #8A3F54;
+}
+
+.wd-page-banner--blue .wd-banner-kicker {
+  color: #1F4E8C;
+}
+
+.wd-page-banner--peach .wd-banner-kicker {
+  color: #7C3D24;
+}
+
+.wd-page-banner--yellow .wd-banner-kicker {
+  color: #744D18;
+}
+
+.wd-page-banner .wd-banner-title {
+  font-family: var(--vv-font-display);
+  color: #493449 !important;
+  line-height: 1.18;
+}
+
+.wd-page-banner .wd-banner-subtitle {
+  color: #343039 !important;
+  opacity: 0.92;
+  line-height: 1.5;
+  max-width: 650px;
+}
+
+.wd-page-banner .wd-pill {
+  background-color: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(73, 52, 73, 0.14);
+  color: #493449;
+}
+
+.wd-banner-actions .vv-btn-primary,
+.wd-banner-actions .vvh-btn-primary {
+  background-color: #493449;
+  border-color: #493449;
+  color: #FFFFFF;
+}
+
+.wd-banner-actions .vv-btn-outline,
+.wd-banner-actions .vvh-btn-secondary {
+  background-color: rgba(255, 255, 255, 0.94);
+  border-color: rgba(73, 52, 73, 0.2);
+  color: #493449;
+}
+
+.wd-banner-actions .vv-btn-outline:hover,
+.wd-banner-actions .vvh-btn-secondary:hover {
+  background-color: #FFFFFF;
+  border-color: #FFCED8;
+  color: #493449;
+}
+
+@media (max-width: 767.98px) {
+  .wd-page-banner {
+    padding: 1.1rem 1.2rem;
+    min-height: 108px;
+    margin-bottom: 1.25rem;
+  }
+
+  .wd-page-banner--compact {
+    padding: 0.95rem 1.1rem;
+    min-height: 92px;
+  }
+
+  .wd-page-banner--pink .wd-page-banner-overlay,
+  .wd-page-banner--blue .wd-page-banner-overlay,
+  .wd-page-banner--peach .wd-page-banner-overlay,
+  .wd-page-banner--yellow .wd-page-banner-overlay,
+  .wd-page-banner--duo .wd-page-banner-overlay {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 250, 252, 0.95) 0%,
+      rgba(255, 245, 249, 0.86) 100%
+    );
+  }
+}
+
+/* ==========================================================================
+   Authenticated User Portal Layout (Editorial Sidebar + Topbar + Content)
+   ========================================================================== */
+.vv-portal {
+  display: flex;
+  min-height: 100vh;
+  background-color: #FFFFFF;
+}
+
+.vv-sidebar {
+  width: var(--vv-sidebar-width);
+  min-width: var(--vv-sidebar-width);
+  background: linear-gradient(180deg, #493449 0%, #372537 100%);
+  border-right: 1px solid rgba(217, 164, 184, 0.2);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 1040;
+  transition: transform 220ms ease;
+}
+
+.vv-sidebar-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  padding: 1rem 1rem 1.35rem;
+}
+
+.vv-sidebar-brand-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0 0.25rem 0.9rem;
+  margin-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(217, 164, 184, 0.2);
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.vv-sidebar-brand-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  text-decoration: none;
+  overflow: visible;
+}
+
+.vv-sidebar-brand-tagline {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  color: #F8E9EF;
+  text-align: center;
+  white-space: normal;
+  overflow: visible;
+}
+
+.vv-sidebar-close-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: #FFFBFD;
+  border: 1px solid rgba(217, 164, 184, 0.35);
+  z-index: 2;
+}
+
+.vv-nav-group-label {
+  font-size: 0.67rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #D9A4B8;
+  padding: 0.95rem 0.75rem 0.35rem;
+}
+
+.vv-sidebar-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--vv-radius-sm);
+  color: rgba(255, 251, 253, 0.84);
+  font-size: 0.9rem;
+  font-weight: 450;
+  text-decoration: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  text-align: left;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    border-color 200ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-sidebar-link:hover {
+  background-color: rgba(255, 206, 216, 0.14);
+  color: #FFFFFF;
+  transform: translateX(3px);
+}
+
+.vv-sidebar-link.active {
+  background-color: rgba(255, 206, 216, 0.2);
+  border-color: rgba(255, 206, 216, 0.32);
+  border-left: 3px solid #FFCED8;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.vv-sidebar-link--logout {
+  color: #F6CAD6;
+}
+
+.vv-sidebar-link--logout:hover {
+  background-color: rgba(220, 53, 69, 0.18);
+  color: #FFFFFF;
+}
+
+.vv-sidebar-pill {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background-color: #F8E9EF;
+  color: #493449;
+}
+
+.vv-portal-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: #FFFFFF;
+}
+
+.vv-portal-topbar {
+  background-color: #FFFFFF;
+  border-bottom: 1px solid var(--vv-border);
+  padding: 0.85rem 1.75rem;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.vv-portal-content {
+  flex: 1;
+  padding: 1.75rem 1.85rem 3.25rem;
+  background-color: #FFFFFF;
+}
+
+.vv-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(73, 52, 73, 0.35);
+  z-index: 1035;
+}
+
+@media (max-width: 991.98px) {
+  .vv-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    box-shadow: 0 12px 32px rgba(73, 52, 73, 0.16);
+  }
+
+  .vv-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .vv-portal-content {
+    padding: 1.25rem 1rem 2.5rem;
+  }
+}
+
+/* Dashboard Welcome Banner (Image-backed #FFCED8 Pastel Overlay) */
+.vv-welcome-banner {
+  background: linear-gradient(115deg, #FFF5F7 0%, #FFE4EA 52%, #F6F9FF 100%);
+  border: 1px solid rgba(255, 206, 216, 0.85);
+  border-radius: var(--vv-radius-lg);
+  padding: 1.7rem 1.85rem;
+  position: relative;
+  overflow: hidden;
+  color: #343039;
+  box-shadow: 0 6px 20px rgba(73, 52, 73, 0.05);
+}
+
+.vv-welcome-banner-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 28%;
+  z-index: 0;
+}
+
+.vv-welcome-banner-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(
+    102deg,
+    rgba(255, 251, 252, 0.96) 0%,
+    rgba(255, 236, 240, 0.9) 52%,
+    rgba(255, 206, 216, 0.62) 100%
+  );
+}
+
+.vv-welcome-banner::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: linear-gradient(180deg, #FFCED8, #99C2FF);
+  z-index: 2;
+}
+
+.vv-hero-mandala {
+  position: absolute;
+  right: -28px;
+  top: -28px;
+  opacity: 0.32;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Progress Steps */
+.vv-progress-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.vv-progress-step {
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--vv-radius-sm);
+  border: 1px solid var(--vv-border);
+  background-color: #FFFFFF;
+  font-size: 0.78rem;
+}
+
+.vv-progress-step.done {
+  background-color: var(--vv-sage);
+  border-color: var(--vv-status-success-border);
+  color: var(--vv-sage-deep);
+}
+
+.vv-progress-step.current {
+  background-color: var(--vv-pink);
+  border-color: var(--vv-dusty-rose);
+  color: var(--vv-plum);
+  font-weight: 600;
+}
+
+@media (max-width: 767.98px) {
+  .vv-progress-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Ceremony Cards */
+.vv-ceremony-card {
+  background-color: #FFFFFF;
+  border: 1px solid var(--vv-border);
+  border-radius: var(--vv-radius-md);
+  padding: 1.35rem;
+  position: relative;
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms ease,
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-ceremony-card:hover {
+  transform: translateY(-5px);
+  border-color: #FFCED8;
+  box-shadow: 0 14px 30px rgba(73, 52, 73, 0.08), 0 6px 20px rgba(255, 206, 216, 0.28);
+}
+
+.vv-ceremony-card--pink {
+  border-top: 3px solid var(--vv-rose);
+}
+
+.vv-ceremony-card--sky {
+  border-top: 3px solid var(--vv-powder-blue);
+}
+
+.vv-ceremony-card--lavender {
+  border-top: 3px solid var(--vv-plum);
+}
+
+/* Service Discovery Cards */
+.vv-listing-img-wrap {
+  position: relative;
+  height: 224px;
+  background-color: #FAF7FA;
+  overflow: hidden;
+  border-bottom: 1px solid var(--vv-border);
+}
+
+.vv-listing-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vv-card:hover .vv-listing-img-wrap img,
+.vv-card-hover:hover .vv-listing-img-wrap img {
+  transform: scale(1.04);
+}
+
+.vv-listing-pill {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--vv-peach);
+  color: var(--vv-plum);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.25rem 0.68rem;
+  border-radius: 999px;
+}
+
+.vv-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  background-color: var(--vv-soft-white);
+  border: 1px solid var(--vv-border);
+  color: var(--vv-charcoal);
+}
+
+.vv-tag--sky {
+  background-color: var(--vv-sky);
+  border-color: var(--vv-powder-blue);
+  color: var(--vv-sky-deep);
+}
+
+.vv-tag--pink {
+  background-color: var(--vv-pink);
+  border-color: var(--vv-dusty-rose);
+  color: var(--vv-plum);
+}
+
+.vv-tag--sage {
+  background-color: var(--vv-sage);
+  border-color: var(--vv-status-success-border);
+  color: var(--vv-sage-deep);
+}
+
+.vv-tag--lavender {
+  background-color: var(--vv-lavender);
+  border-color: var(--vv-border);
+  color: var(--vv-plum);
+}
+
+.vv-tag--champagne {
+  background-color: var(--vv-lavender);
+  border-color: var(--vv-border);
+  color: var(--vv-plum);
+}
+
+.vv-kicker-gold {
+  color: var(--vv-plum);
+}
+
+.vv-ceremony-card--gold {
+  border-top: 3px solid var(--vv-plum);
+}
+
+/* Comparison Floating Tray */
+.vv-compare-tray {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 1050;
+  background-color: #FFFFFF;
+  border: 1px solid var(--vv-dusty-rose);
+  border-radius: var(--vv-radius-md);
+  box-shadow: var(--vv-shadow-card);
+  padding: 0.9rem 1.15rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: calc(100vw - 2rem);
+  flex-wrap: wrap;
+}
+
+/* Auth Pages */
+.vv-auth {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #FFFFFF 0%, var(--vv-pink) 48%, var(--vv-sky) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.vv-auth-card {
+  width: min(100%, 480px);
+  background: #FFFFFF;
+  border: 1px solid var(--vv-border);
+  border-radius: var(--vv-radius-lg);
+  box-shadow: var(--vv-shadow-card);
+  padding: 2.35rem 2.1rem;
+}
+
+/* Split Editorial Registration Page (#FFCED8 Pastel Pink & White Palette) */
+.wd-auth-page {
+  padding: 1.5rem 1rem;
+  background: linear-gradient(135deg, #FFF7F9 0%, #FFFFFF 48%, #FFEBF0 100%);
+}
+
+.wd-auth-split {
+  width: min(100%, 1060px);
+  background: #FFFFFF;
+  border: 1px solid rgba(255, 206, 216, 0.78);
+  border-radius: 20px;
+  box-shadow: 0 20px 50px rgba(73, 52, 73, 0.1);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+}
+
+.wd-auth-visual {
+  position: relative;
+  min-height: 620px;
+  display: flex;
+  align-items: flex-end;
+  padding: 2.25rem;
+  background-color: #493449;
+}
+
+.wd-auth-visual-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.wd-auth-visual-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(73, 52, 73, 0.08) 0%,
+    rgba(73, 52, 73, 0.36) 48%,
+    rgba(55, 37, 55, 0.88) 100%
+  );
+}
+
+.wd-auth-visual-content {
+  position: relative;
+  z-index: 1;
+  color: #FFFFFF;
+}
+
+.wd-auth-visual-title {
+  font-family: var(--vv-font-display);
+  color: #FFFFFF !important;
+  font-size: clamp(1.65rem, 2.3vw, 2.15rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.wd-auth-visual-copy {
+  color: rgba(255, 255, 255, 0.9) !important;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.wd-auth-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+}
+
+.wd-auth-pill--pink {
+  background-color: #FFCED8;
+  color: #493449;
+}
+
+.wd-auth-pill--blue {
+  background-color: rgba(153, 194, 255, 0.92);
+  color: #1F4E8C;
+}
+
+.wd-auth-pill--yellow {
+  background-color: rgba(255, 225, 187, 0.94);
+  color: #744D18;
+}
+
+.wd-auth-form-panel {
+  padding: 2.35rem 2.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #FFFFFF;
+}
+
+.wd-auth-form-inner {
+  width: min(100%, 410px);
+}
+
+.wd-auth-input {
+  min-height: 44px;
+  border-radius: 10px !important;
+  border: 1px solid #E8DFE6 !important;
+  background-color: #FFFDFE !important;
+  padding: 0.58rem 0.85rem;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.wd-auth-input:focus {
+  border-color: #F2B5C2 !important;
+  background-color: #FFFFFF !important;
+  box-shadow: 0 0 0 0.22rem rgba(255, 206, 216, 0.45) !important;
+}
+
+.wd-password-wrap {
+  position: relative;
+}
+
+.wd-password-input {
+  padding-right: 2.75rem !important;
+}
+
+.wd-password-toggle {
+  position: absolute;
+  right: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  color: #6C656E;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.wd-password-toggle:hover,
+.wd-password-toggle:focus-visible {
+  background-color: #FFF3F6;
+  color: #493449;
+}
+
+.wd-auth-submit {
+  min-height: 46px;
+  border-radius: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition:
+    background-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wd-auth-submit:hover:not(:disabled) {
+  border-color: #FFCED8;
+  box-shadow: 0 8px 20px rgba(255, 206, 216, 0.45);
+  transform: translateY(-2px);
+}
+
+.wd-auth-submit:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.wd-auth-footer {
+  border-top: 1px solid #EFE8ED;
+}
+
+/* Vendor Registration Theme (#FFCED8 Pastel Pink + White + Soft Cream) */
+.wd-auth-page--vendor {
+  background: linear-gradient(135deg, #FFF7F9 0%, #FFFFFF 48%, #FFEBF0 100%);
+}
+
+.wd-auth-page--vendor .wd-auth-split {
+  border-color: rgba(255, 206, 216, 0.85);
+}
+
+.wd-auth-page--vendor .wd-auth-visual {
+  background-color: #493449;
+}
+
+.wd-auth-page--vendor .wd-auth-visual-overlay {
+  background: linear-gradient(
+    180deg,
+    rgba(73, 52, 73, 0.08) 0%,
+    rgba(73, 52, 73, 0.36) 46%,
+    rgba(55, 37, 55, 0.88) 100%
+  );
+}
+
+.wd-auth-pill--vendor-peach {
+  background-color: #FFCED8;
+  color: #493449;
+}
+
+.wd-auth-pill--vendor-soft {
+  background-color: rgba(255, 243, 246, 0.94);
+  color: #8A3F54;
+}
+
+.wd-auth-pill--vendor-white {
+  background-color: rgba(255, 255, 255, 0.92);
+  color: #493449;
+}
+
+.wd-auth-section-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8A3F54;
+  border-bottom: 1px solid #FFE4EA;
+  padding-bottom: 0.35rem;
+  margin-bottom: 0.25rem;
+}
+
+.wd-auth-page--vendor .wd-auth-input:focus {
+  border-color: #F2B5C2 !important;
+  box-shadow: 0 0 0 0.22rem rgba(255, 206, 216, 0.45) !important;
+}
+
+.wd-auth-page--vendor .wd-password-toggle:hover,
+.wd-auth-page--vendor .wd-password-toggle:focus-visible {
+  background-color: #FFF3F6;
+  color: #493449;
+}
+
+.wd-auth-submit--vendor {
+  background-color: #FFCED8;
+  border: 1px solid #F2B5C2;
+  color: #493449;
+}
+
+.wd-auth-submit--vendor:hover:not(:disabled),
+.wd-auth-submit--vendor:focus-visible:not(:disabled) {
+  background-color: #F7BAC7;
+  border-color: #EA9FB0;
+  color: #372537;
+  box-shadow: 0 8px 20px rgba(255, 206, 216, 0.5);
+}
+
+@media (max-width: 991.98px) {
+  .wd-auth-split {
+    grid-template-columns: 1fr;
+    max-width: 620px;
+  }
+
+  .wd-auth-visual {
+    min-height: 240px;
+    padding: 1.5rem;
+  }
+
+  .wd-auth-form-panel {
+    padding: 2rem 1.75rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .wd-auth-page {
+    padding: 0.75rem;
+  }
+
+  .wd-auth-visual {
+    min-height: 190px;
+    padding: 1.25rem;
+  }
+
+  .wd-auth-form-panel {
+    padding: 1.5rem 1.2rem;
+  }
+}
+
+/* Clean Notification Popover inside Topbar */
+.vv-notif-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(340px, 90vw);
+  background: #FFFFFF;
+  border: 1px solid var(--vv-border);
+  border-radius: var(--vv-radius-md);
+  box-shadow: var(--vv-shadow-card);
+  z-index: 1055;
+  overflow: hidden;
+}
+
+.vv-notif-item {
+  width: 100%;
+  text-align: left;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--vv-border);
+  background: #FFFFFF;
+  transition: background-color 140ms ease;
+}
+
+.vv-notif-item:hover {
+  background: var(--vv-soft-white);
+}
+
+.vv-notif-item.unread {
+  background: var(--vv-sky);
+}
+
+/* Modal Backdrop & Dialog refinements for user modals */
+.vv-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(73, 52, 73, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1200;
+  overflow-y: auto;
+}
+
+.vv-modal-dialog {
+  background: #FFFFFF;
+  border: 1px solid var(--vv-border);
+  border-radius: var(--vv-radius-lg);
+  box-shadow: var(--vv-shadow-card);
+  width: 100%;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}

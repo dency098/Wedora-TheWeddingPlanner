@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useAuth } from '../context/useAuth';
 import { useNavigate } from 'react-router-dom';
+import UserPublicShell from '../components/user/UserPublicShell';
+import WedoraPageBanner from '../components/user/WedoraPageBanner';
+import { useAuth } from '../context/useAuth';
 import { getPublicCatering } from '../services/cateringService';
 import CateringEnquiryModal from '../components/CateringEnquiryModal';
 
-const formatPrice = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
+const formatPrice = (value) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
 
 export default function CateringMarketplacePage() {
   const { user } = useAuth();
@@ -13,17 +16,24 @@ export default function CateringMarketplacePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Selected catering for details / enquiry modal
   const [selectedEnquiryCatering, setSelectedEnquiryCatering] = useState(null);
   const [viewingDetailsCatering, setViewingDetailsCatering] = useState(null);
 
   useEffect(() => {
     let active = true;
     getPublicCatering()
-      .then((data) => { if (active) setCaterings(data); })
-      .catch((err) => { if (active) setError(err.response?.data?.message || 'Failed to load catering services.'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      .then((data) => {
+        if (active) setCaterings(data || []);
+      })
+      .catch((err) => {
+        if (active) setError(err.response?.data?.message || 'Failed to load catering services.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleOpenEnquiry = (catering) => {
@@ -35,117 +45,169 @@ export default function CateringMarketplacePage() {
   };
 
   return (
-    <main className="venue-marketplace-page">
-      <header className="marketplace-header" style={{ textAlign: 'center', padding: '4rem 1rem', background: '#fdfbf7' }}>
-        <h1>Explore Wedding Catering Services</h1>
-        <p>Find top culinary partners, menu packages, and live counters for your celebration.</p>
-      </header>
+    <UserPublicShell>
+      <WedoraPageBanner
+        theme="culinary"
+        tone="blue"
+        kicker="Royal Wedding Hospitality"
+        title="Explore Wedding Catering Services"
+        subtitle="Discover verified culinary kitchens, regional thali specialists, live food counters, PDF menu explorers, and food tasting bookings."
+        badges={
+          <>
+            <span className="wd-pill wd-pill--blue">FSSAI Verified Kitchens</span>
+            <span className="wd-pill wd-pill--yellow">Multi-Day Meal Planning</span>
+            <span className="wd-pill wd-pill--peach">In-Person Food Tastings</span>
+          </>
+        }
+      />
 
-      {error && <div className="venue-alert error" style={{ margin: '2rem' }} role="alert">{error}</div>}
-      
-      {loading ? (
-        <div className="venue-state">Loading catering options…</div>
-      ) : (
-        <div className="venue-grid" style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
-          {caterings.length === 0 ? (
-            <div className="venue-state" style={{ gridColumn: '1 / -1' }}>No catering services found.</div>
-          ) : (
-            caterings.map((cater) => (
-              <article className="venue-card" key={cater._id}>
-                <div className="venue-card-content">
-                  <div className="venue-card-header">
-                    <h2>{cater.companyName}</h2>
-                    <p className="venue-location">{cater.dietaryType || 'Veg'} Catering · {cater.city || 'Gujarat'}</p>
+      <section className="container py-2 pb-5">
+        {error && <div className="alert alert-danger small mb-4" role="alert">{error}</div>}
+
+        {loading ? (
+          <div className="vv-card p-5 text-center" style={{ color: 'var(--vv-text-muted)' }}>
+            Loading catering partners…
+          </div>
+        ) : caterings.length === 0 ? (
+          <div className="vv-card p-5 text-center">
+            <h2 className="h4 mb-1">No catering services found</h2>
+            <p className="small mb-0" style={{ color: 'var(--vv-text-muted)' }}>
+              Approved catering vendors will appear here once published.
+            </p>
+          </div>
+        ) : (
+          <div className="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
+            {caterings.map((cater) => (
+              <div className="col" key={cater._id}>
+                <article className="vv-card vv-card-hover h-100 p-4 d-flex flex-column">
+                  <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                      <span className="vv-kicker vv-kicker-sky">{cater.dietaryType || 'Veg'} · {cater.city || 'Gujarat'}</span>
+                      <h2 className="h4 fw-bold mt-1 mb-0">{cater.companyName}</h2>
+                    </div>
+                    <div className="text-end flex-shrink-0">
+                      <strong className="d-block">{formatPrice(cater.pricePerPlate)}</strong>
+                      <small style={{ color: 'var(--vv-text-muted)', fontSize: '0.72rem' }}>per plate</small>
+                    </div>
                   </div>
-                  <p className="venue-price">{formatPrice(cater.pricePerPlate)} <span>per plate starting</span></p>
-                  <p className="venue-capacity">Guest count: {cater.minCapacity}–{cater.maxCapacity} guests</p>
-                  
+
+                  <p className="small mb-2" style={{ color: 'var(--vv-text-muted)' }}>
+                    Capacity: {cater.minCapacity}–{cater.maxCapacity} guests
+                  </p>
+
                   {cater.cuisines?.length > 0 && (
-                    <p style={{ fontSize: '0.875rem', marginTop: '0.25rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <p className="small mb-2 text-truncate">
                       <strong>Cuisines:</strong> {cater.cuisines.join(', ')}
                     </p>
                   )}
 
                   {cater.foodPreferences?.length > 0 && (
-                    <p style={{ fontSize: '0.875rem', color: '#166534', marginTop: '0.25rem' }}>
-                      <strong>Food Options:</strong> {cater.foodPreferences.join(', ')}
+                    <p className="small mb-2" style={{ color: 'var(--vv-sage-deep)' }}>
+                      <strong>Dietary:</strong> {cater.foodPreferences.join(', ')}
                     </p>
                   )}
 
-                  {cater.fssaiLicense && (
-                    <p style={{ fontSize: '0.875rem', color: '#16a34a', marginTop: '0.25rem', fontWeight: 'bold' }}>
-                      ✓ FSSAI Certified ({cater.fssaiLicense})
-                    </p>
-                  )}
+                  <div className="d-flex flex-wrap gap-1 mb-3">
+                    <span className="vv-tag vv-tag--sage">FSSAI #{cater.fssaiLicense || 'Verified'}</span>
+                    {cater.yearsOfExperience && (
+                      <span className="vv-tag vv-tag--champagne">{cater.yearsOfExperience}+ Yrs Exp</span>
+                    )}
+                    {Array.isArray(cater.pdfMenus) && cater.pdfMenus.length > 0 && (
+                      <span className="vv-tag vv-tag--sky">{cater.pdfMenus.length} PDF Menus</span>
+                    )}
+                  </div>
 
                   {cater.packages?.length > 0 && (
-                    <div style={{ marginTop: '0.5rem', fontSize: '0.85rem', color: '#475569' }}>
-                      <strong>Menu Packages:</strong> {cater.packages.map(p => p.packageName).join(' · ')}
-                    </div>
+                    <p className="small mb-3" style={{ color: 'var(--vv-text-muted)' }}>
+                      <strong>Packages:</strong> {cater.packages.map((p) => p.packageName).join(' · ')}
+                    </p>
                   )}
-                  
-                  <div className="venue-facility-tags" style={{ marginTop: '0.5rem' }}>
-                    {(cater.staffingOptions || []).slice(0, 3).map(f => <span key={f}>{f}</span>)}
-                    {(cater.liveCounters || []).slice(0, 2).map(lc => <span key={lc} style={{ background: '#fef3c7', color: '#92400e' }}>{lc}</span>)}
+
+                  <div className="d-flex flex-wrap gap-1 mb-3">
+                    {(cater.staffingOptions || []).slice(0, 2).map((f) => (
+                      <span className="vv-tag" key={f}>{f}</span>
+                    ))}
+                    {(cater.liveCounters || []).slice(0, 2).map((lc) => (
+                      <span className="vv-tag vv-tag--champagne" key={lc}>{lc}</span>
+                    ))}
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '1rem' }}>
+                  <div className="mt-auto pt-3 border-top d-flex gap-2" style={{ borderColor: 'var(--vv-border)' }}>
                     <button
                       type="button"
-                      className="secondary-button"
+                      className="vv-btn-outline btn-sm"
                       onClick={() => setViewingDetailsCatering(cater)}
                     >
-                      View Menu
+                      Details
                     </button>
                     <button
                       type="button"
-                      className="primary-button"
+                      className="vv-btn-primary btn-sm flex-grow-1"
                       onClick={() => handleOpenEnquiry(cater)}
                     >
-                      Send Enquiry
+                      Menus &amp; Tasting Inquiry
                     </button>
                   </div>
-                </div>
-              </article>
-            ))
-          )}
-        </div>
-      )}
-
-      {/* CATERING DETAILS MODAL */}
-      {viewingDetailsCatering && (
-        <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', padding: '24px', borderRadius: '12px', maxWidth: '600px', width: '90%', maxHeight: '85vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '16px' }}>
-              <div>
-                <h2 style={{ margin: 0, fontSize: '1.4rem' }}>{viewingDetailsCatering.companyName}</h2>
-                <small style={{ color: '#64748b' }}>{viewingDetailsCatering.dietaryType || 'Veg'} Catering · Contact: {viewingDetailsCatering.contactPerson || 'Vendor'}</small>
+                </article>
               </div>
-              <button type="button" onClick={() => setViewingDetailsCatering(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer' }}>×</button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Catering Details Modal */}
+      {viewingDetailsCatering && (
+        <div className="vv-modal-backdrop">
+          <div className="vv-modal-dialog p-4" style={{ maxWidth: '640px' }}>
+            <div className="d-flex justify-content-between align-items-start pb-3 mb-3 border-bottom" style={{ borderColor: 'var(--vv-border)' }}>
+              <div>
+                <span className="vv-kicker vv-kicker-sky">{viewingDetailsCatering.dietaryType || 'Veg'} Catering</span>
+                <h2 className="h4 fw-bold mt-1 mb-0">{viewingDetailsCatering.companyName}</h2>
+                <small style={{ color: 'var(--vv-text-muted)' }}>
+                  Contact: {viewingDetailsCatering.contactPerson || 'Catering Partner'}
+                </small>
+              </div>
+              <button type="button" className="btn-close" onClick={() => setViewingDetailsCatering(null)} aria-label="Close" />
             </div>
 
-            <div style={{ display: 'grid', gap: '14px', fontSize: '0.95rem', color: '#334155' }}>
-              <p><strong>Starting Price:</strong> {formatPrice(viewingDetailsCatering.pricePerPlate)} / plate</p>
-              <p><strong>Capacity:</strong> {viewingDetailsCatering.minCapacity} to {viewingDetailsCatering.maxCapacity} guests</p>
-              <p><strong>Description:</strong> {viewingDetailsCatering.description || 'No description provided.'}</p>
-              
-              {viewingDetailsCatering.cuisines?.length > 0 && <p><strong>Cuisines:</strong> {viewingDetailsCatering.cuisines.join(', ')}</p>}
-              {viewingDetailsCatering.foodPreferences?.length > 0 && <p><strong>Food Preferences:</strong> {viewingDetailsCatering.foodPreferences.join(', ')}</p>}
-              {viewingDetailsCatering.mealTypes?.length > 0 && <p><strong>Meal Types:</strong> {viewingDetailsCatering.mealTypes.join(', ')}</p>}
-              
+            <div className="overflow-auto pe-1" style={{ maxHeight: '60vh' }}>
+              <div className="row g-2 small mb-3">
+                <div className="col-6">
+                  <span className="d-block" style={{ color: 'var(--vv-text-muted)' }}>Starting Price</span>
+                  <strong>{formatPrice(viewingDetailsCatering.pricePerPlate)} / plate</strong>
+                </div>
+                <div className="col-6">
+                  <span className="d-block" style={{ color: 'var(--vv-text-muted)' }}>Capacity</span>
+                  <strong>{viewingDetailsCatering.minCapacity} – {viewingDetailsCatering.maxCapacity} guests</strong>
+                </div>
+              </div>
+
+              <p className="small" style={{ color: 'var(--vv-text-muted)' }}>
+                {viewingDetailsCatering.description || 'No description provided.'}
+              </p>
+
+              {viewingDetailsCatering.cuisines?.length > 0 && (
+                <p className="small"><strong>Cuisines:</strong> {viewingDetailsCatering.cuisines.join(', ')}</p>
+              )}
+              {viewingDetailsCatering.foodPreferences?.length > 0 && (
+                <p className="small"><strong>Food Preferences:</strong> {viewingDetailsCatering.foodPreferences.join(', ')}</p>
+              )}
+              {viewingDetailsCatering.mealTypes?.length > 0 && (
+                <p className="small"><strong>Meal Types:</strong> {viewingDetailsCatering.mealTypes.join(', ')}</p>
+              )}
+
               {viewingDetailsCatering.packages?.length > 0 && (
-                <div>
-                  <h3 style={{ margin: '8px 0 4px', fontSize: '1.05rem' }}>Menu Packages</h3>
-                  <div style={{ display: 'grid', gap: '8px' }}>
+                <div className="mb-3">
+                  <h3 className="h6 fw-bold mb-2">Menu Packages</h3>
+                  <div className="d-grid gap-2">
                     {viewingDetailsCatering.packages.map((pkg, idx) => (
-                      <div key={idx} style={{ background: '#f8fafc', padding: '10px 14px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                        <strong>{pkg.packageName}</strong> — {formatPrice(pkg.pricePerPlate)}/plate
-                        <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#475569' }}>{pkg.description}</p>
-                        {pkg.items?.length > 0 && (
-                          <div style={{ marginTop: '4px', fontSize: '0.8rem', color: '#64748b' }}>
-                            <strong>Items included:</strong> {pkg.items.join(', ')}
-                          </div>
-                        )}
+                      <div key={idx} className="p-3 rounded-3 vv-surface-soft-pink">
+                        <div className="d-flex justify-content-between">
+                          <strong>{pkg.packageName}</strong>
+                          <strong>{formatPrice(pkg.pricePerPlate)}/plate</strong>
+                        </div>
+                        {pkg.description && <p className="small mb-1 mt-1" style={{ color: 'var(--vv-text-muted)' }}>{pkg.description}</p>}
+                        {pkg.items?.length > 0 && <small style={{ color: 'var(--vv-text-muted)' }}>Items: {pkg.items.join(', ')}</small>}
                       </div>
                     ))}
                   </div>
@@ -153,33 +215,30 @@ export default function CateringMarketplacePage() {
               )}
 
               {viewingDetailsCatering.liveCounters?.length > 0 && (
-                <div>
-                  <strong>Live Food Counters:</strong>
-                  <div className="venue-facility-tags" style={{ marginTop: '4px' }}>
-                    {viewingDetailsCatering.liveCounters.map(lc => <span key={lc} style={{ background: '#fef3c7', color: '#92400e' }}>{lc}</span>)}
-                  </div>
-                </div>
-              )}
-
-              {viewingDetailsCatering.serviceInclusions?.length > 0 && (
-                <div>
-                  <strong>Service Inclusions:</strong>
-                  <div className="venue-facility-tags" style={{ marginTop: '4px' }}>
-                    {viewingDetailsCatering.serviceInclusions.map(si => <span key={si}>{si}</span>)}
+                <div className="mb-3">
+                  <strong className="small d-block mb-1">Live Food Counters</strong>
+                  <div className="d-flex flex-wrap gap-1">
+                    {viewingDetailsCatering.liveCounters.map((lc) => (
+                      <span className="vv-tag vv-tag--champagne" key={lc}>{lc}</span>
+                    ))}
                   </div>
                 </div>
               )}
 
               {viewingDetailsCatering.termsAndConditions && (
-                <p><strong>Terms & Conditions:</strong> {viewingDetailsCatering.termsAndConditions}</p>
+                <p className="small mb-0" style={{ color: 'var(--vv-text-muted)' }}>
+                  <strong>Terms:</strong> {viewingDetailsCatering.termsAndConditions}
+                </p>
               )}
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
-              <button type="button" className="secondary-button" onClick={() => setViewingDetailsCatering(null)}>Close</button>
+            <div className="d-flex justify-content-end gap-2 pt-3 mt-3 border-top" style={{ borderColor: 'var(--vv-border)' }}>
+              <button type="button" className="vv-btn-outline btn-sm" onClick={() => setViewingDetailsCatering(null)}>
+                Close
+              </button>
               <button
                 type="button"
-                className="primary-button"
+                className="vv-btn-primary btn-sm"
                 onClick={() => {
                   const cater = viewingDetailsCatering;
                   setViewingDetailsCatering(null);
@@ -193,13 +252,9 @@ export default function CateringMarketplacePage() {
         </div>
       )}
 
-      {/* CATERING ENQUIRY MODAL */}
       {selectedEnquiryCatering && (
-        <CateringEnquiryModal
-          catering={selectedEnquiryCatering}
-          onClose={() => setSelectedEnquiryCatering(null)}
-        />
+        <CateringEnquiryModal catering={selectedEnquiryCatering} onClose={() => setSelectedEnquiryCatering(null)} />
       )}
-    </main>
+    </UserPublicShell>
   );
 }

@@ -40,6 +40,9 @@ const quotationSchema = new mongoose.Schema(
     discount: { type: Number, min: 0, default: 0 },
     extraChargeDetails: { type: String, trim: true, maxlength: 500, default: '' },
     estimatedTotal: { type: Number, min: 0, required: true },
+    totalEstimatedAmount: { type: Number, min: 0 },
+    grandTotalAmount: { type: Number, min: 0 },
+    finalPayableAmountAfterDiscount: { type: Number, min: 0 },
     advancePercentage: { type: Number, min: 0, max: 100, required: true },
     advanceAmount: { type: Number, min: 0, required: true },
     remainingAmount: { type: Number, min: 0, required: true },
@@ -66,7 +69,34 @@ const bookingSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     vendor: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: true, index: true },
-    venue: { type: mongoose.Schema.Types.ObjectId, ref: 'Venue', required: true, index: true },
+    serviceType: {
+      type: String,
+      enum: ['venue', 'catering', 'decorator'],
+      default: 'venue',
+      index: true,
+    },
+    venue: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Venue',
+      required: function () {
+        return !this.serviceType || this.serviceType === 'venue';
+      },
+      index: true,
+    },
+    decorator: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Decorator',
+      index: true,
+    },
+    catering: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Catering',
+      index: true,
+    },
+    enquiryId: {
+      type: mongoose.Schema.Types.ObjectId,
+      index: true,
+    },
     eventDate: { type: Date, required: true },
     guestCount: { type: Number, required: true, min: 1, validate: Number.isInteger },
     eventType: {
@@ -78,10 +108,30 @@ const bookingSchema = new mongoose.Schema(
     estimatedPrice: { type: Number, required: true, min: 0 },
     status: {
       type: String,
-      enum: ['pending', 'visit_requested', 'visit_scheduled', 'accepted', 'quotation_sent', 'revision_requested', 'confirmed', 'rejected', 'cancelled', 'completed'],
+      enum: [
+        'pending',
+        'visit_requested',
+        'visit_scheduled',
+        'accepted',
+        'quotation_sent',
+        'revision_requested',
+        'confirmed',
+        'advance_pending',
+        'advance_paid',
+        'in_progress',
+        'rejected',
+        'cancelled',
+        'completed',
+      ],
       default: 'pending',
       index: true,
     },
+    advancePaid: { type: Boolean, default: false },
+    advancePaidAmount: { type: Number, default: 0 },
+    advancePaidAt: { type: Date },
+    paymentReference: { type: String, trim: true, default: '' },
+    paymentMethod: { type: String, trim: true, default: '' },
+    vendorRejectionReason: { type: String, trim: true, default: '' },
     visitDate: { type: Date },
     visitStatus: { type: String, enum: ['pending', 'confirmed', 'completed', 'rescheduled'] },
     cancellationReason: { type: String, trim: true, maxlength: 1000 },
@@ -108,7 +158,7 @@ bookingSchema.index(
   { venue: 1, eventDate: 1 },
   {
     unique: true,
-    partialFilterExpression: { status: { $in: ['accepted', 'confirmed'] } },
+    partialFilterExpression: { status: { $in: ['accepted', 'confirmed'] }, venue: { $exists: true, $type: 'objectId' } },
     name: 'one_confirmed_booking_per_venue_date',
   }
 );

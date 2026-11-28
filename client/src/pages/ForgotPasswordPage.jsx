@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import VivaahLogo from '../components/user/VivaahLogo';
+import { OrnamentalDivider } from '../components/user/VivaahMotifs';
 import api from '../services/api';
+import '../styles/vivaahvow.css';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -29,21 +32,26 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <div className="auth-header">
-          <span className="auth-badge">Reset password</span>
-          <h1>Forgot your password?</h1>
+    <div className="vv-auth">
+      <div className="vv-auth-card">
+        <div className="text-center mb-3">
+          <Link to="/" className="d-inline-flex justify-content-center mb-2 text-decoration-none">
+            <VivaahLogo placement="auth" />
+          </Link>
+          <OrnamentalDivider />
+          <span className="vv-kicker vv-kicker-sky">Account Recovery</span>
+          <h1 className="h2 fw-bold mt-1 mb-1">Reset Password</h1>
+          <p className="small mb-0" style={{ color: 'var(--vv-text-muted)' }}>
+            Enter your email and we will send a 6-digit verification code.
+          </p>
         </div>
 
-        <p className="verify-email-copy">
-          Enter your email and we will send a reset code to help you create a new password.
-        </p>
-
-        <form className="auth-form" onSubmit={handleSubmit}>
-          <label>
-            <span>Email</span>
+        <form className="d-flex flex-column gap-3 mt-4" onSubmit={handleSubmit}>
+          <div>
+            <label htmlFor="forgot-email" className="form-label small fw-semibold">Email Address</label>
             <input
+              id="forgot-email"
+              className="form-control"
               name="email"
               type="email"
               value={email}
@@ -51,18 +59,20 @@ export default function ForgotPasswordPage() {
               placeholder="you@example.com"
               required
             />
-          </label>
+          </div>
 
-          {error && <p className="auth-message error">{error}</p>}
-          {message && <p className="auth-message success">{message}</p>}
+          {error && <div className="alert alert-danger py-2 small mb-0" role="alert">{error}</div>}
+          {message && <div className="alert alert-success py-2 small mb-0" role="status">{message}</div>}
 
-          <button type="submit" className="primary-btn" disabled={isSubmitting}>
-            {isSubmitting ? 'Sending...' : 'Send reset code'}
+          <button type="submit" className="vv-btn-primary w-100 py-2" disabled={isSubmitting}>
+            {isSubmitting ? 'Sending code…' : 'Send Reset Code'}
           </button>
         </form>
 
-        <p className="auth-footer">
-          <Link to="/login">Back to login</Link>
+        <p className="text-center mt-3 mb-0 small">
+          <Link to="/login" className="text-decoration-none fw-semibold" style={{ color: 'var(--vv-rose-deep)' }}>
+            ← Back to Sign In
+          </Link>
         </p>
       </div>
     </div>

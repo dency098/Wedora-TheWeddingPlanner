@@ -4,6 +4,7 @@ const DecoratorEnquiry = require('../models/DecoratorEnquiry');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
 const Vendor = require('../models/Vendor');
+const VenueBooking = require('../models/VenueBooking');
 const { calculateQuotation } = require('../utils/quotationCalculator');
 
 const respondError = (res, status, message) => res.status(status).json({ success: false, message });
@@ -218,6 +219,8 @@ const sendQuotation = async (req, res, next) => {
   try {
     if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid enquiry ID.');
     const {
+      selectedPackage,
+      pricingType,
       baseDecorationPrice,
       eventsBreakdown,
       additionalServiceCharges,
@@ -243,7 +246,11 @@ const sendQuotation = async (req, res, next) => {
       advancePercentage,
     });
 
+    const finalTotal = calculated.totalEstimatedAmount || calculated.grandTotalAmount || calculated.finalPayableAmountAfterDiscount || calculated.estimatedTotal || 0;
+
     enquiry.quotation = {
+      selectedPackage: selectedPackage || '',
+      pricingType: pricingType || 'Custom Quote',
       baseDecorationPrice: calculated.baseVenuePrice,
       eventsBreakdown: calculated.eventsBreakdown,
       perEventTotal: calculated.perEventTotal,
@@ -251,7 +258,10 @@ const sendQuotation = async (req, res, next) => {
       tax: calculated.tax,
       subtotal: calculated.subtotal,
       discount: calculated.discount,
-      estimatedTotal: calculated.totalEstimatedAmount,
+      estimatedTotal: finalTotal,
+      totalEstimatedAmount: finalTotal,
+      grandTotalAmount: calculated.grandTotalAmount || finalTotal,
+      finalPayableAmountAfterDiscount: calculated.finalPayableAmountAfterDiscount || finalTotal,
       advancePercentage: calculated.advancePercentage,
       advanceAmount: calculated.advanceAmount,
       remainingAmount: calculated.remainingAmount,
@@ -265,7 +275,7 @@ const sendQuotation = async (req, res, next) => {
 
     enquiry.response = {
       availabilityStatus: availabilityStatus || 'available',
-      estimatedPrice: calculated.totalEstimatedAmount,
+      estimatedPrice: finalTotal,
       vendorMessage: vendorNotes || 'Decoration quotation sent.',
       respondedAt: new Date(),
     };
@@ -276,7 +286,7 @@ const sendQuotation = async (req, res, next) => {
     await Notification.create({
       recipient: enquiry.user,
       recipientRole: 'user',
-      message: `${enquiry.decorator?.businessName || 'Decorator'} sent a formal quotation (Total: ₹${calculated.totalEstimatedAmount.toLocaleString('en-IN')}).`,
+      message: `${enquiry.decorator?.businessName || 'Decorator'} sent a formal quotation (Total: ₹${finalTotal.toLocaleString('en-IN')}).`,
     });
 
     return res.json({ success: true, message: 'Decoration quotation sent successfully.', data: enquiry });
@@ -300,6 +310,98 @@ const respondToQuotationUser = async (req, res, next) => {
       if (action === 'request_revision') enquiry.quotation.userRevisionNotes = revisionNotes || '';
     }
     enquiry.status = newStatus;
+
+    // STEP 3: BOOKING CREATION ON ACCEPTANCE
+    if (action === 'accept') {
+      const q = enquiry.quotation || {};
+      const total = Number(q.totalEstimatedAmount || q.estimatedTotal || q.grandTotalAmount || 0);
+      const advAmt = Number(q.advanceAmount || Math.round(total * 0.3));
+      const remAmt = Number(q.remainingAmount || Math.max(0, total - advAmt));
+
+      let booking = await VenueBooking.findOne({ enquiryId: enquiry._id });
+      if (!booking) {
+        booking = await VenueBooking.create({
+          user: enquiry.user,
+          vendor: enquiry.vendor,
+          serviceType: 'decorator',
+          decorator: enquiry.decorator._id || enquiry.decorator,
+          enquiryId: enquiry._id,
+          eventDate: enquiry.eventDate,
+          guestCount: enquiry.guestCount || 1,
+          eventType: enquiry.eventType,
+          eventSchedule: enquiry.eventSchedule || [],
+          message: enquiry.message || '',
+          estimatedPrice: total,
+          status: 'accepted',
+          quotationStatus: 'accepted',
+          quotation: {
+            baseVenuePrice: q.baseDecorationPrice || 0,
+            eventsBreakdown: (q.eventsBreakdown || []).map((e) => ({
+              eventType: e.eventType,
+              eventDate: e.eventDate,
+              guestCount: e.guestCount,
+              charge: e.charge,
+              notes: e.notes || '',
+            })),
+            perEventTotal: q.perEventTotal || 0,
+            extraCharges: q.additionalServiceCharges || 0,
+            additionalServiceCharges: q.additionalServiceCharges || 0,
+            tax: q.tax || 0,
+            subtotal: q.subtotal || 0,
+            discount: q.discount || 0,
+            estimatedTotal: total,
+            totalEstimatedAmount: total,
+            grandTotalAmount: q.grandTotalAmount || total,
+            finalPayableAmountAfterDiscount: q.finalPayableAmountAfterDiscount || total,
+            advancePercentage: q.advancePercentage || 30,
+            advanceAmount: advAmt,
+            remainingAmount: remAmt,
+            validUntil: q.validUntil,
+            paymentTerms: q.paymentTerms || '',
+            vendorNotes: q.vendorNotes || '',
+            termsAndConditions: q.termsAndConditions || '',
+            quotationStatus: 'accepted',
+            sentAt: q.sentAt || new Date(),
+            respondedAt: new Date(),
+          },
+          lifecycleEvents: [
+            {
+              type: 'quotation_accepted',
+              actorRole: 'user',
+              actorId: req.user.id,
+              message: 'Customer accepted quotation. Booking request initiated.',
+              occurredAt: new Date(),
+            },
+          ],
+        });
+        enquiry.bookingId = booking._id;
+      } else {
+        booking.status = 'accepted';
+        booking.quotationStatus = 'accepted';
+        if (booking.quotation) {
+          booking.quotation.quotationStatus = 'accepted';
+          booking.quotation.respondedAt = new Date();
+        }
+        await booking.save();
+      }
+    } else if (action === 'reject') {
+      if (enquiry.bookingId) {
+        await VenueBooking.findByIdAndUpdate(enquiry.bookingId, {
+          status: 'rejected',
+          quotationStatus: 'rejected',
+          $push: {
+            lifecycleEvents: {
+              type: 'quotation_rejected',
+              actorRole: 'user',
+              actorId: req.user.id,
+              message: 'Customer declined quotation.',
+              occurredAt: new Date(),
+            },
+          },
+        });
+      }
+    }
+
     await enquiry.save();
 
     await Notification.create({
@@ -309,6 +411,273 @@ const respondToQuotationUser = async (req, res, next) => {
     });
 
     return res.json({ success: true, message: `Quotation ${newStatus.replace('_', ' ')}.`, data: enquiry });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const confirmBooking = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid enquiry ID.');
+    const enquiry = await DecoratorEnquiry.findOne({ _id: req.params.id, vendor: req.user.id }).populate('decorator', 'businessName');
+    if (!enquiry) return respondError(res, 404, 'Decorator enquiry not found.');
+
+    if (!['accepted', 'quotation_sent'].includes(enquiry.status)) {
+      return respondError(res, 400, `Cannot confirm enquiry with status: ${enquiry.status}`);
+    }
+
+    enquiry.status = 'confirmed';
+    enquiry.confirmedAt = new Date();
+    await enquiry.save();
+
+    if (enquiry.bookingId) {
+      await VenueBooking.findByIdAndUpdate(enquiry.bookingId, {
+        status: 'confirmed',
+        $push: {
+          lifecycleEvents: {
+            type: 'booking_confirmed',
+            actorRole: 'vendor',
+            actorId: req.user.id,
+            message: 'Vendor confirmed the booking.',
+            occurredAt: new Date(),
+          },
+        },
+      });
+    }
+
+    const advAmt = enquiry.quotation?.advanceAmount || 0;
+    await Notification.create({
+      recipient: enquiry.user,
+      recipientRole: 'user',
+      message: `Your decoration booking with ${enquiry.decorator?.businessName || 'Decorator'} has been confirmed! Advance payment of ₹${advAmt.toLocaleString('en-IN')} is requested.`,
+    });
+
+    return res.json({ success: true, message: 'Booking confirmed successfully. Advance payment notice sent to customer.', data: enquiry });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const rejectBookingVendor = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid enquiry ID.');
+    const { rejectionReason = '' } = req.body;
+    const enquiry = await DecoratorEnquiry.findOne({ _id: req.params.id, vendor: req.user.id }).populate('decorator', 'businessName');
+    if (!enquiry) return respondError(res, 404, 'Decorator enquiry not found.');
+
+    const reason = rejectionReason.trim() || 'Vendor is unable to fulfill this booking on the requested dates.';
+    enquiry.status = 'rejected';
+    enquiry.vendorRejectionReason = reason;
+    await enquiry.save();
+
+    if (enquiry.bookingId) {
+      await VenueBooking.findByIdAndUpdate(enquiry.bookingId, {
+        status: 'rejected',
+        vendorRejectionReason: reason,
+        $push: {
+          lifecycleEvents: {
+            type: 'rejected_by_vendor',
+            actorRole: 'vendor',
+            actorId: req.user.id,
+            message: reason,
+            occurredAt: new Date(),
+          },
+        },
+      });
+    }
+
+    await Notification.create({
+      recipient: enquiry.user,
+      recipientRole: 'user',
+      message: `${enquiry.decorator?.businessName || 'Decorator'} could not accept your booking: ${reason}`,
+    });
+
+    return res.json({ success: true, message: 'Booking request rejected.', data: enquiry });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const payAdvanceDeposit = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid enquiry ID.');
+    const { paymentMethod = 'UPI', paymentReference = '', notes = '' } = req.body;
+
+    const enquiry = await DecoratorEnquiry.findOne({ _id: req.params.id, user: req.user.id }).populate('decorator', 'businessName');
+    if (!enquiry) return respondError(res, 404, 'Enquiry not found.');
+
+    if (!['confirmed', 'accepted', 'advance_pending'].includes(enquiry.status)) {
+      return respondError(res, 400, `Cannot process advance payment for enquiry with status: ${enquiry.status}`);
+    }
+
+    const advAmt = enquiry.quotation?.advanceAmount || 0;
+    const ref = paymentReference.trim() || `TXN-ADV-${Date.now().toString(36).toUpperCase()}`;
+
+    enquiry.advancePaid = true;
+    enquiry.advancePaidAmount = advAmt;
+    enquiry.advancePaidAt = new Date();
+    enquiry.paymentReference = ref;
+    enquiry.paymentMethod = paymentMethod;
+    enquiry.status = 'advance_paid';
+    await enquiry.save();
+
+    if (enquiry.bookingId) {
+      await VenueBooking.findByIdAndUpdate(enquiry.bookingId, {
+        advancePaid: true,
+        advancePaidAmount: advAmt,
+        advancePaidAt: new Date(),
+        paymentReference: ref,
+        paymentMethod,
+        status: 'advance_paid',
+        $push: {
+          lifecycleEvents: {
+            type: 'advance_paid',
+            actorRole: 'user',
+            actorId: req.user.id,
+            message: `Customer paid advance deposit of ₹${advAmt.toLocaleString('en-IN')} via ${paymentMethod} (Ref: ${ref}).`,
+            occurredAt: new Date(),
+          },
+        },
+      });
+    }
+
+    await Notification.create({
+      recipient: enquiry.vendor,
+      recipientRole: 'vendor',
+      message: `Advance deposit payment of ₹${advAmt.toLocaleString('en-IN')} received for ${enquiry.decorator?.businessName || 'Decoration'} (Ref: ${ref}).`,
+    });
+
+    return res.json({
+      success: true,
+      message: `Advance payment of ₹${advAmt.toLocaleString('en-IN')} recorded successfully!`,
+      data: enquiry,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const updateBookingProgress = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid enquiry ID.');
+    const { status } = req.body;
+    if (!['in_progress', 'completed'].includes(status)) {
+      return respondError(res, 400, 'Status must be in_progress or completed.');
+    }
+
+    const enquiry = await DecoratorEnquiry.findOne({ _id: req.params.id, vendor: req.user.id }).populate('decorator', 'businessName');
+    if (!enquiry) return respondError(res, 404, 'Enquiry not found.');
+
+    enquiry.status = status;
+    if (status === 'completed') enquiry.completedAt = new Date();
+    await enquiry.save();
+
+    if (enquiry.bookingId) {
+      await VenueBooking.findByIdAndUpdate(enquiry.bookingId, {
+        status,
+        ...(status === 'completed' ? { completedAt: new Date() } : {}),
+        $push: {
+          lifecycleEvents: {
+            type: `booking_${status}`,
+            actorRole: 'vendor',
+            actorId: req.user.id,
+            message: `Vendor updated booking status to ${status}.`,
+            occurredAt: new Date(),
+          },
+        },
+      });
+    }
+
+    await Notification.create({
+      recipient: enquiry.user,
+      recipientRole: 'user',
+      message: status === 'in_progress'
+        ? `Decoration work for ${enquiry.decorator?.businessName || 'your event'} is now in progress.`
+        : `Decoration work for ${enquiry.decorator?.businessName || 'your event'} has been marked as completed!`,
+    });
+
+    return res.json({ success: true, message: `Status updated to ${status}.`, data: enquiry });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const completeBooking = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid enquiry ID.');
+    const enquiry = await DecoratorEnquiry.findOne({ _id: req.params.id, vendor: req.user.id }).populate('decorator', 'businessName');
+    if (!enquiry) return respondError(res, 404, 'Decorator enquiry not found.');
+
+    if (!['confirmed', 'advance_paid', 'in_progress'].includes(enquiry.status)) {
+      return respondError(res, 400, 'Only confirmed, active bookings can be marked as completed.');
+    }
+
+    enquiry.status = 'completed';
+    enquiry.completedAt = new Date();
+    await enquiry.save();
+
+    if (enquiry.bookingId) {
+      await VenueBooking.findByIdAndUpdate(enquiry.bookingId, {
+        status: 'completed',
+        completedAt: new Date(),
+        $push: {
+          lifecycleEvents: {
+            type: 'booking_completed',
+            actorRole: 'vendor',
+            actorId: req.user.id,
+            message: 'Booking completed successfully.',
+            occurredAt: new Date(),
+          },
+        },
+      });
+    }
+
+    await Notification.create({
+      recipient: enquiry.user,
+      recipientRole: 'user',
+      message: `Event decoration with ${enquiry.decorator?.businessName || 'Decorator'} has been marked as completed. Thank you!`,
+    });
+
+    return res.json({ success: true, message: 'Booking marked as completed.', data: enquiry });
+  } catch (error) {
+    return next(error);
+  }
+  
+};
+
+const cancelEnquiry = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid enquiry ID.');
+    const { reason } = req.body;
+
+    const query = req.user.role === 'admin'
+      ? { _id: req.params.id }
+      : req.user.role === 'vendor'
+      ? { _id: req.params.id, vendor: req.user.id }
+      : { _id: req.params.id, user: req.user.id };
+
+    const enquiry = await DecoratorEnquiry.findOne(query).populate('decorator', 'businessName');
+    if (!enquiry) return respondError(res, 404, 'Decorator enquiry not found.');
+
+    if (['completed', 'cancelled'].includes(enquiry.status)) {
+      return respondError(res, 400, `Cannot cancel an enquiry that is already ${enquiry.status}.`);
+    }
+
+    enquiry.status = 'cancelled';
+    enquiry.cancelledAt = new Date();
+    enquiry.cancelledBy = req.user.role;
+    enquiry.cancellationReason = reason ? String(reason).trim() : `Cancelled by ${req.user.role}`;
+    await enquiry.save();
+
+    const recipient = req.user.role === 'vendor' ? enquiry.user : enquiry.vendor;
+    const recipientRole = req.user.role === 'vendor' ? 'user' : 'vendor';
+    await Notification.create({
+      recipient,
+      recipientRole,
+      message: `Decoration booking for ${enquiry.decorator?.businessName || 'Decorator'} was cancelled (${enquiry.cancellationReason}).`,
+    });
+
+    return res.json({ success: true, message: 'Enquiry has been cancelled.', data: enquiry });
   } catch (error) {
     return next(error);
   }
@@ -354,5 +723,11 @@ module.exports = {
   getEnquiryDetails,
   sendQuotation,
   respondToQuotationUser,
+  confirmBooking,
+  rejectBookingVendor,
+  payAdvanceDeposit,
+  updateBookingProgress,
+  completeBooking,
+  cancelEnquiry,
   respondEnquiry,
 };

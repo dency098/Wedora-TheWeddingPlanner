@@ -32,8 +32,12 @@ import { uploadVenueImages, validateVenueImages } from '../services/venueImageSe
 const emptyVenueForm = {
   venueName: '',
   venueType: '',
+  tagline: '',
+  establishmentYear: '',
   description: '',
   contactPhone: '',
+  whatsappNumber: '',
+  primaryContactName: '',
   contactEmail: '',
   address: '',
   city: '',
@@ -41,33 +45,44 @@ const emptyVenueForm = {
   area: '',
   landmark: '',
   location: '',
-  minimumGuests: '',
-  maximumGuests: '',
-  seatingCapacity: '',
-  parkingCapacity: '0',
-  numberOfRooms: '0',
-  floatingCapacity: '',
-  startingPrice: '',
-  priceType: 'Per Day',
-  advancePaymentPercentage: '',
+  pincode: '',
+  googleMapsLink: '',
+  minimumGuests: '100',
+  maximumGuests: '1000',
+  floatingCapacity: '1500',
+  diningSeatingCapacity: '500',
+  seatingCapacity: '500',
+  availableSpaces: ['Indoor AC Hall', 'Outdoor Lawn'],
+  parking: { carCapacity: 100, bikeCapacity: 200, valetService: 'Available' },
+  parkingCapacity: '100',
+  numberOfRooms: '2',
+  complimentaryRooms: { bridalAcRooms: 1, guestRooms: 2 },
+  startingPrice: '300000',
+  baseRentalAmount: '300000',
+  priceType: 'Per Day / Per Event',
+  gstApplicable: { applicable: true, percentage: 18 },
+  advancePaymentPercentage: '30%',
   additionalChargeName: '',
   additionalChargeAmount: '',
-  baseRentalFee: '0',
-  decorationPolicy: 'In-house only',
-  cateringPolicy: 'In-house only',
+  baseRentalFee: '300000',
+  cateringPolicy: 'In-House Only',
+  decorationPolicy: 'Panel Decorators Only',
+  djPolicy: { policy: 'Permitted up to specific time', timingLimit: '10:00 PM' },
   alcoholPolicy: '',
-  eventTypes: [],
-  facilities: [],
+  eventTypes: ['Wedding', 'Reception', 'Engagement', 'Sangeet / Mehendi'],
+  facilities: ['AC', 'Parking', 'Rooms', 'Power Backup', 'Changing Room'],
+  generalAmenities: { powerBackup247: true, centralAc: true, changingRoomsWithLockers: true, wheelchairAccessible: true, securityCctv: true },
   coverImage: '',
   gallery: [],
   venueVideo: '',
-  cancellationPolicy: '',
+  legalProof: '',
+  cancellationPolicy: '100% refund if cancelled 60+ days before event. 50% refund between 30-60 days. Non-refundable within 30 days of event date.',
   advancePayment: '0',
   eventDuration: '8',
-  termsAndConditions: '',
+  termsAndConditions: 'Crackers permitted only outside the gate. Setup allowed from 6:00 AM on event day.',
   blockedDates: [],
   spaces: [],
-  amenities: { changingRooms: 0, generatorBackup: false, valetParking: 0, acRooms: 0, wheelchairAccessible: false },
+  amenities: { changingRooms: 2, generatorBackup: true, valetParking: 1, acRooms: 1, wheelchairAccessible: true },
 };
 
 const emptyCateringForm = {
@@ -75,9 +90,10 @@ const emptyCateringForm = {
   contactPerson: '',
   contactPhone: '',
   contactEmail: '',
-  city: '',
+  city: 'Surat',
   area: '',
   address: '',
+  kitchenAddress: '',
   description: '',
   minCapacity: '',
   maxCapacity: '',
@@ -88,8 +104,18 @@ const emptyCateringForm = {
   extraTravelCharge: '0',
   customQuoteAvailable: true,
   termsAndConditions: '',
-  cancellationPolicy: '',
-  advancePayment: '',
+  cancellationPolicy: '50% refund if cancelled 15+ days before event. Non-refundable within 7 days.',
+  advancePayment: '30% advance on booking confirmation, balance 7 days prior to event date.',
+  cutleryPolicy: 'Complete bone china/melamine crockery and premium stainless steel cutlery with croc-bag service.',
+  staffGuidelines: 'Uniformed catering staff, food warmers, gloves & hygiene protocols strictly enforced.',
+  serviceConditions: 'Live food counters setup 3 hours prior to guest arrival. Post-event cleanup included.',
+  policiesChecklist: {
+    advancePaymentTerms: false,
+    cancellationPolicyAgreed: false,
+    cutleryTermsAgreed: false,
+    staffGuidelinesAgreed: false,
+    serviceConditionsAgreed: false,
+  },
   cateringTypes: [],
   cuisines: [],
   foodPreferences: [],
@@ -104,9 +130,11 @@ const emptyCateringForm = {
   coverImage: '',
   gallery: [],
   menuPdf: '',
+  pdfMenus: [],
   operationalLocations: '',
   yearsOfExperience: '',
   fssaiLicense: '',
+  fssaiValidityDate: '',
   awards: '',
 };
 
@@ -179,6 +207,8 @@ export default function VendorServicesPage() {
   const [galleryFiles, setGalleryFiles] = useState([]);
   const [coverPreview, setCoverPreview] = useState('');
   const [galleryPreviews, setGalleryPreviews] = useState([]);
+  const [legalProofFile, setLegalProofFile] = useState(null);
+  const [legalProofPreview, setLegalProofPreview] = useState('');
   const previewUrls = useRef([]);
   const activeCoverPreview = useRef('');
 
@@ -220,9 +250,25 @@ export default function VendorServicesPage() {
             setVenueForm({
               ...emptyVenueForm,
               ...venue,
+              tagline: venue.tagline || '',
+              establishmentYear: venue.establishmentYear ? String(venue.establishmentYear) : '',
+              pincode: venue.pincode || '',
+              googleMapsLink: venue.googleMapsLink || '',
+              primaryContactName: venue.primaryContactName || '',
+              whatsappNumber: venue.whatsappNumber || '',
+              floatingCapacity: venue.floatingCapacity ? String(venue.floatingCapacity) : '',
+              diningSeatingCapacity: venue.diningSeatingCapacity ? String(venue.diningSeatingCapacity) : String(venue.seatingCapacity ?? ''),
+              availableSpaces: venue.availableSpaces || ['Indoor AC Hall', 'Outdoor Lawn'],
+              parking: venue.parking || { carCapacity: Number(venue.parkingCapacity || 0), bikeCapacity: 0, valetService: 'Available' },
+              complimentaryRooms: venue.complimentaryRooms || { bridalAcRooms: 1, guestRooms: Number(venue.numberOfRooms || 2) },
+              baseRentalAmount: String(venue.baseRentalAmount || venue.startingPrice || ''),
+              gstApplicable: venue.gstApplicable || { applicable: true, percentage: 18 },
+              cateringPolicy: venue.cateringPolicy || 'In-House Only',
+              decorationPolicy: venue.decorationPolicy || 'Panel Decorators Only',
+              djPolicy: venue.djPolicy || { policy: 'Permitted up to specific time', timingLimit: '10:00 PM' },
+              generalAmenities: venue.generalAmenities || { powerBackup247: true, centralAc: true, changingRoomsWithLockers: true, wheelchairAccessible: true, securityCctv: true },
               minimumGuests: String(venue.minimumGuests ?? ''),
               maximumGuests: String(venue.maximumGuests ?? ''),
-              floatingCapacity: venue.floatingCapacity ? String(venue.floatingCapacity) : '',
               seatingCapacity: String(venue.seatingCapacity ?? ''),
               parkingCapacity: String(venue.parkingCapacity ?? '0'),
               numberOfRooms: String(venue.numberOfRooms ?? '0'),
@@ -233,6 +279,7 @@ export default function VendorServicesPage() {
               facilities: venue.facilities || [],
               eventTypes: venue.eventTypes || [],
               gallery: venue.gallery || [],
+              legalProof: venue.legalProof || '',
               spaces: venue.spaces || [],
               amenities: venue.amenities || { changingRooms: 0, generatorBackup: false, valetParking: 0, acRooms: 0, wheelchairAccessible: false },
               blockedDates: (venue.blockedDates || []).map((date) => new Date(date).toISOString().slice(0, 10)),
@@ -262,9 +309,16 @@ export default function VendorServicesPage() {
                 additionalServices: cater.additionalServices || [],
                 packages: cater.packages || [],
                 menuItems: cater.menuItems || [],
+                pdfMenus: cater.pdfMenus || [],
+                kitchenAddress: cater.kitchenAddress || '',
+                cutleryPolicy: cater.cutleryPolicy || emptyCateringForm.cutleryPolicy,
+                staffGuidelines: cater.staffGuidelines || emptyCateringForm.staffGuidelines,
+                serviceConditions: cater.serviceConditions || emptyCateringForm.serviceConditions,
+                policiesChecklist: cater.policiesChecklist || emptyCateringForm.policiesChecklist,
                 operationalLocations: Array.isArray(cater.operationalLocations) ? cater.operationalLocations.join(', ') : (cater.operationalLocations || ''),
                 yearsOfExperience: cater.yearsOfExperience ? String(cater.yearsOfExperience) : '',
                 fssaiLicense: cater.fssaiLicense || '',
+                fssaiValidityDate: cater.fssaiValidityDate ? new Date(cater.fssaiValidityDate).toISOString().slice(0, 10) : '',
                 awards: Array.isArray(cater.awards) ? cater.awards.join(', ') : (cater.awards || ''),
               });
             }
@@ -373,6 +427,17 @@ export default function VendorServicesPage() {
     }
   };
 
+  const selectLegalProof = (event) => {
+    const file = event.target.files?.[0] || null;
+    setLegalProofFile(file);
+    if (file) {
+      const preview = URL.createObjectURL(file);
+      previewUrls.current.push(preview);
+      setLegalProofPreview(preview);
+      setError('');
+    }
+  };
+
   // Form Submissions
   const handleVenueSubmit = async () => {
     if (Number(venueForm.maximumGuests) < Number(venueForm.minimumGuests)) {
@@ -386,14 +451,27 @@ export default function VendorServicesPage() {
       return;
     }
     const uploadedGallery = galleryFiles.length ? await uploadVenueImages(galleryFiles) : [];
+    let legalProof = venueForm.legalProof || '';
+    if (legalProofFile) {
+      [legalProof] = await uploadVenueImages([legalProofFile]);
+    }
+
     const additionalCharges = venueForm.additionalChargeName
       ? [{ name: venueForm.additionalChargeName, amount: Number(venueForm.additionalChargeAmount || 0) }]
       : [];
+
+    const baseRental = Number(venueForm.baseRentalAmount || venueForm.startingPrice || 0);
+    const seating = Number(venueForm.diningSeatingCapacity || venueForm.seatingCapacity || 100);
+
     const payload = {
       venueName: venueForm.venueName.trim(),
       venueType: venueForm.venueType,
+      tagline: venueForm.tagline ? venueForm.tagline.trim() : '',
+      establishmentYear: venueForm.establishmentYear ? Number(venueForm.establishmentYear) : undefined,
       description: venueForm.description.trim(),
+      primaryContactName: venueForm.primaryContactName ? venueForm.primaryContactName.trim() : '',
       contactPhone: venueForm.contactPhone ? venueForm.contactPhone.trim() : '',
+      whatsappNumber: venueForm.whatsappNumber ? venueForm.whatsappNumber.trim() : '',
       contactEmail: venueForm.contactEmail ? venueForm.contactEmail.trim() : '',
       address: venueForm.address.trim(),
       city: venueForm.city.trim(),
@@ -401,20 +479,39 @@ export default function VendorServicesPage() {
       area: venueForm.area ? venueForm.area.trim() : '',
       landmark: venueForm.landmark ? venueForm.landmark.trim() : '',
       location: venueForm.location ? venueForm.location.trim() : '',
+      pincode: venueForm.pincode ? venueForm.pincode.trim() : '',
+      googleMapsLink: venueForm.googleMapsLink ? venueForm.googleMapsLink.trim() : '',
       minimumGuests: Number(venueForm.minimumGuests),
       maximumGuests: Number(venueForm.maximumGuests),
-      seatingCapacity: Number(venueForm.seatingCapacity),
-      parkingCapacity: Number(venueForm.parkingCapacity || 0),
-      numberOfRooms: Number(venueForm.numberOfRooms || 0),
-      startingPrice: Number(venueForm.startingPrice),
-      priceType: venueForm.priceType || 'Per Day',
-      advancePaymentPercentage: venueForm.advancePaymentPercentage ? venueForm.advancePaymentPercentage.trim() : '',
+      floatingCapacity: venueForm.floatingCapacity ? Number(venueForm.floatingCapacity) : undefined,
+      diningSeatingCapacity: seating,
+      seatingCapacity: seating,
+      availableSpaces: venueForm.availableSpaces || [],
+      parking: venueForm.parking || {
+        carCapacity: Number(venueForm.parkingCapacity || 0),
+        bikeCapacity: 0,
+        valetService: 'Not Available',
+      },
+      parkingCapacity: Number(venueForm.parking?.carCapacity ?? venueForm.parkingCapacity ?? 0),
+      numberOfRooms: Number(venueForm.complimentaryRooms?.guestRooms ?? venueForm.numberOfRooms ?? 2),
+      complimentaryRooms: venueForm.complimentaryRooms || { bridalAcRooms: 1, guestRooms: 2 },
+      baseRentalAmount: baseRental,
+      startingPrice: baseRental,
+      baseRentalFee: baseRental,
+      priceType: venueForm.priceType || 'Per Day / Per Event',
+      gstApplicable: venueForm.gstApplicable || { applicable: true, percentage: 18 },
+      advancePaymentPercentage: venueForm.advancePaymentPercentage ? venueForm.advancePaymentPercentage.trim() : '30%',
       additionalCharges,
+      cateringPolicy: venueForm.cateringPolicy || 'In-House Only',
+      decorationPolicy: venueForm.decorationPolicy || 'Panel Decorators Only',
+      djPolicy: venueForm.djPolicy || { policy: 'Permitted up to specific time', timingLimit: '10:00 PM' },
+      generalAmenities: venueForm.generalAmenities || {},
       eventTypes: venueForm.eventTypes || [],
       facilities: venueForm.facilities || [],
       coverImage: coverImage || '',
       gallery: [...(venueForm.gallery || []), ...uploadedGallery],
       venueVideo: venueForm.venueVideo ? venueForm.venueVideo.trim() : '',
+      legalProof,
       cancellationPolicy: venueForm.cancellationPolicy ? venueForm.cancellationPolicy.trim() : '',
       advancePayment: Number(venueForm.advancePayment || 0),
       eventDuration: Number(venueForm.eventDuration || 8),
@@ -422,11 +519,9 @@ export default function VendorServicesPage() {
       blockedDates: venueForm.blockedDates || [],
     };
     const response = editing ? await updateVenue(id, payload) : await createVenue(payload);
-    if (editing) {
-      setMessage(response.message);
-    } else {
-      navigate('/vendor/services', { state: { notice: response.message } });
-    }
+    navigate('/vendor/services', {
+      state: { notice: response.message || (editing ? 'Venue listing updated successfully!' : 'Venue created successfully!') },
+    });
   };
 
   const handleCateringSubmit = async () => {
@@ -475,18 +570,23 @@ export default function VendorServicesPage() {
       operationalLocations: cateringForm.operationalLocations
         ? (Array.isArray(cateringForm.operationalLocations) ? cateringForm.operationalLocations : cateringForm.operationalLocations.split(',').map((s) => s.trim()).filter(Boolean))
         : [],
+      kitchenAddress: cateringForm.kitchenAddress ? cateringForm.kitchenAddress.trim() : '',
+      cutleryPolicy: cateringForm.cutleryPolicy ? cateringForm.cutleryPolicy.trim() : '',
+      staffGuidelines: cateringForm.staffGuidelines ? cateringForm.staffGuidelines.trim() : '',
+      serviceConditions: cateringForm.serviceConditions ? cateringForm.serviceConditions.trim() : '',
+      policiesChecklist: cateringForm.policiesChecklist || {},
+      pdfMenus: Array.isArray(cateringForm.pdfMenus) ? cateringForm.pdfMenus : [],
       yearsOfExperience: cateringForm.yearsOfExperience ? Number(cateringForm.yearsOfExperience) : undefined,
       fssaiLicense: cateringForm.fssaiLicense ? cateringForm.fssaiLicense.trim() : '',
+      fssaiValidityDate: cateringForm.fssaiValidityDate ? new Date(cateringForm.fssaiValidityDate) : undefined,
       awards: cateringForm.awards
         ? (Array.isArray(cateringForm.awards) ? cateringForm.awards : cateringForm.awards.split(',').map((s) => s.trim()).filter(Boolean))
         : [],
     };
     const response = editing ? await updateCatering(id, payload) : await createCatering(payload);
-    if (editing) {
-      setMessage(response.message);
-    } else {
-      navigate('/vendor/services', { state: { notice: response.message } });
-    }
+    navigate('/vendor/services', {
+      state: { notice: response.message || (editing ? 'Catering service updated successfully!' : 'Catering service created successfully!') },
+    });
   };
 
   const handleDecoratorSubmit = async () => {
@@ -526,11 +626,9 @@ export default function VendorServicesPage() {
     };
 
     const response = editing ? await updateDecorator(id, payload) : await createDecorator(payload);
-    if (editing) {
-      setMessage(response.message);
-    } else {
-      navigate('/vendor/services', { state: { notice: response.message } });
-    }
+    navigate('/vendor/services', {
+      state: { notice: response.message || (editing ? 'Wedding Decoration service updated successfully!' : 'Wedding Decoration service created successfully!') },
+    });
   };
 
   const handleSubmit = async (event) => {
@@ -696,7 +794,7 @@ export default function VendorServicesPage() {
 
   // Common Add / Edit Service Form
   return (
-    <main className="venue-management-page venue-form-page">
+    <main className="venue-management-page venue-form-page w-100" style={{ width: '100%', maxWidth: '100%', margin: 0, padding: 0 }}>
       <Link className="back-link" to="/vendor/services">← Back to My Services</Link>
       
       <header className="venue-management-heading">
@@ -710,7 +808,7 @@ export default function VendorServicesPage() {
       {error && <div className="venue-alert error" role="alert">{error}</div>}
       {message && <div className="venue-alert success" role="status">{message}</div>}
 
-      <form className="venue-edit-form" onSubmit={handleSubmit}>
+      <form className="venue-edit-form w-100" style={{ width: '100%', maxWidth: '100%' }} onSubmit={handleSubmit}>
         {/* ONE COMMON SERVICE TYPE DROPDOWN AT THE TOP */}
         <section className="venue-form-section" style={{ borderLeft: '4px solid #4f46e5', background: '#f8fafc' }}>
           <div className="venue-form-grid">
@@ -751,6 +849,8 @@ export default function VendorServicesPage() {
             selectGallery={selectGallery}
             coverPreview={coverPreview}
             galleryPreviews={galleryPreviews}
+            selectLegalProof={selectLegalProof}
+            legalProofPreview={legalProofPreview}
           />
         )}
 
@@ -775,15 +875,19 @@ export default function VendorServicesPage() {
             selectGallery={selectGallery}
             coverPreview={coverPreview}
             galleryPreviews={galleryPreviews}
+            saving={saving}
+            editing={editing}
           />
         )}
 
-        <div className="venue-form-submit-row" style={{ marginTop: '30px' }}>
-          <p>New or edited listings will be submitted for admin review.</p>
-          <button className="primary-button" type="submit" disabled={saving}>
-            {saving ? 'Saving service…' : editing ? 'Save Service' : 'Save Service'}
-          </button>
-        </div>
+        {serviceType !== 'decorator' && (
+          <div className="venue-form-submit-row" style={{ marginTop: '30px' }}>
+            <p>New or edited listings will be submitted for admin review.</p>
+            <button className="primary-button" type="submit" disabled={saving}>
+              {saving ? 'Saving service…' : editing ? 'Save Service' : 'Save Service'}
+            </button>
+          </div>
+        )}
       </form>
     </main>
   );

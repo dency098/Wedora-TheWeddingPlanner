@@ -22,6 +22,22 @@ const menuItemSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const pdfMenuSchema = new mongoose.Schema(
+  {
+    category: {
+      type: String,
+      required: true,
+      trim: true,
+      default: 'General Menu', // e.g. Breakfast, Standard Lunch, Mocktail Party, Premium Dinner
+    },
+    title: { type: String, required: true, trim: true },
+    fileUrl: { type: String, required: true, trim: true },
+    fileName: { type: String, trim: true, default: '' },
+    uploadedAt: { type: Date, default: Date.now },
+  },
+  { _id: true }
+);
+
 const cateringSchema = new mongoose.Schema(
   {
     vendor: {
@@ -62,6 +78,14 @@ const cateringSchema = new mongoose.Schema(
       maxlength: 50,
       default: '',
     },
+    fssaiValidityDate: {
+      type: Date,
+    },
+    kitchenAddress: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     awards: {
       type: [String],
       default: [],
@@ -95,6 +119,29 @@ const cateringSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+    },
+    pdfMenus: [pdfMenuSchema],
+    cutleryPolicy: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    staffGuidelines: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    serviceConditions: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    policiesChecklist: {
+      advancePaymentTerms: { type: Boolean, default: false },
+      cancellationPolicyAgreed: { type: Boolean, default: false },
+      cutleryTermsAgreed: { type: Boolean, default: false },
+      staffGuidelinesAgreed: { type: Boolean, default: false },
+      serviceConditionsAgreed: { type: Boolean, default: false },
     },
     description: {
       type: String,

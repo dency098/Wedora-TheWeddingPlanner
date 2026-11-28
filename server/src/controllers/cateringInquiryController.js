@@ -16,7 +16,10 @@ const createInquiry = async (req, res, next) => {
       venueId,
       eventType,
       eventDate,
+      generalTimingSlot,
       eventSchedule,
+      multiDaySchedule,
+      tastingRequest,
       city,
       venueName,
       venueType,
@@ -63,6 +66,22 @@ const createInquiry = async (req, res, next) => {
         liveCounters: Array.isArray(item.liveCounters) ? item.liveCounters : Array.isArray(liveCounters) ? liveCounters : [],
         notes: item.notes || '',
       }));
+    } else if (Array.isArray(multiDaySchedule) && multiDaySchedule.length > 0) {
+      processedSchedule = multiDaySchedule.map((day, idx) => {
+        const mTypes = [];
+        if (day.meals?.breakfast?.enabled) mTypes.push('Breakfast');
+        if (day.meals?.lunch?.enabled) mTypes.push('Lunch');
+        if (day.meals?.dinner?.enabled) mTypes.push('Dinner');
+        return {
+          eventType: `Day ${day.dayNumber || idx + 1} (${day.generalTimingSlot || 'Full Day'})`,
+          eventDate: day.date ? new Date(day.date) : new Date(Date.now() + idx * 86400000),
+          guestCount: Number(day.guestCount || finalGuestCount),
+          mealTypes: mTypes.length ? mTypes : ['Lunch'],
+          foodPreference: foodPreference || catering.dietaryType || 'Veg',
+          cuisines: Array.isArray(cuisines) ? cuisines : catering.cuisines || [],
+          notes: day.notes || '',
+        };
+      });
     } else {
       processedSchedule = [
         {
@@ -98,6 +117,26 @@ const createInquiry = async (req, res, next) => {
 
     const primaryEvent = processedSchedule[0];
 
+    // Process tasting request if user requested one
+    let parsedTasting = { status: 'none', requested: false };
+    let initialStatus = 'pending';
+    let tastingDateVal = undefined;
+    let tastingStatusVal = undefined;
+
+    if (tastingRequest && (tastingRequest.requested || tastingRequest.preferredDate)) {
+      parsedTasting = {
+        requested: true,
+        preferredDate: tastingRequest.preferredDate ? new Date(tastingRequest.preferredDate) : undefined,
+        preferredTime: tastingRequest.preferredTime || '',
+        visitorCount: Number(tastingRequest.visitorCount || 2),
+        message: tastingRequest.message || '',
+        status: 'requested',
+      };
+      initialStatus = 'tasting_requested';
+      tastingDateVal = parsedTasting.preferredDate;
+      tastingStatusVal = 'pending';
+    }
+
     const inquiry = await CateringInquiry.create({
       user: req.user.id,
       vendor: catering.vendor,
@@ -105,7 +144,10 @@ const createInquiry = async (req, res, next) => {
       catering: cateringId,
       eventType: primaryEvent.eventType,
       eventDate: primaryEvent.eventDate,
+      generalTimingSlot: generalTimingSlot || 'Full Day',
       eventSchedule: processedSchedule,
+      multiDaySchedule: Array.isArray(multiDaySchedule) ? multiDaySchedule : [],
+      tastingRequest: parsedTasting,
       city: city || '',
       venueName: venueName || '',
       venueType: venueType || '',
@@ -126,13 +168,15 @@ const createInquiry = async (req, res, next) => {
       userName: derivedName,
       userEmail: derivedEmail,
       userPhone: derivedPhone,
-      status: 'pending',
+      status: initialStatus,
+      tastingDate: tastingDateVal,
+      tastingStatus: tastingStatusVal,
     });
 
     await Notification.create({
       recipient: catering.vendor,
       recipientRole: 'vendor',
-      message: `New catering enquiry received from ${derivedName} for ${catering.companyName} (${processedSchedule.length} event${processedSchedule.length > 1 ? 's' : ''}).`,
+      message: `New catering enquiry received from ${derivedName} for ${catering.companyName} (${processedSchedule.length} event${processedSchedule.length > 1 ? 's' : ''}${parsedTasting.requested ? ' with Food Tasting Request' : ''}).`,
     });
 
     return res.status(201).json({ success: true, message: 'Catering enquiry submitted successfully.', data: inquiry });
@@ -291,6 +335,8 @@ const sendQuotation = async (req, res, next) => {
     const {
       basePackagePrice,
       eventsBreakdown,
+      mealCategoryPrices,
+      finalizedGuestCount,
       customCharges,
       customChargeDetails,
       tax,
@@ -306,8 +352,20 @@ const sendQuotation = async (req, res, next) => {
     const inquiry = await CateringInquiry.findOne({ _id: req.params.id, vendor: req.user.id }).populate('catering', 'companyName');
     if (!inquiry) return respondError(res, 404, 'Catering enquiry not found.');
 
+    let effectiveBase = Number(basePackagePrice || 0);
+    if (mealCategoryPrices && typeof mealCategoryPrices === 'object') {
+      if (Array.isArray(mealCategoryPrices) && mealCategoryPrices.length > 0) {
+        const categorySum = mealCategoryPrices.reduce((sum, item) => sum + Number(item.total || (Number(item.pricePerPlate || 0) * Number(item.guestCount || finalizedGuestCount || 100))), 0);
+        if (categorySum > 0) effectiveBase = categorySum;
+      } else if (!Array.isArray(mealCategoryPrices)) {
+        const perPlateTotal = Object.values(mealCategoryPrices).reduce((sum, val) => sum + Number(val || 0), 0);
+        const count = Number(finalizedGuestCount || inquiry.guestCount || 100);
+        if (perPlateTotal > 0) effectiveBase = perPlateTotal * count;
+      }
+    }
+
     const calculated = calculateQuotation({
-      baseVenuePrice: basePackagePrice || 0,
+      baseVenuePrice: effectiveBase,
       eventsBreakdown,
       additionalServiceCharges: customCharges || 0,
       tax,
@@ -319,6 +377,8 @@ const sendQuotation = async (req, res, next) => {
       basePackagePrice: calculated.baseVenuePrice,
       eventsBreakdown: calculated.eventsBreakdown,
       perEventTotal: calculated.perEventTotal,
+      mealCategoryPrices: mealCategoryPrices || {},
+      finalizedGuestCount: finalizedGuestCount ? Number(finalizedGuestCount) : inquiry.guestCount,
       customCharges: calculated.additionalServiceCharges,
       customChargeDetails: customChargeDetails || '',
       tax: calculated.tax,
@@ -349,6 +409,178 @@ const sendQuotation = async (req, res, next) => {
   } catch (error) {
     return next(error);
   }
+};
+
+const vendorTastingAction = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid inquiry ID.');
+    const { action, rescheduleDate, rescheduleTime, rescheduleNote } = req.body;
+
+    const inquiry = await CateringInquiry.findOne({ _id: req.params.id, vendor: req.user.id }).populate('catering', 'companyName');
+    if (!inquiry) return respondError(res, 404, 'Catering enquiry not found.');
+
+    if (!inquiry.tastingRequest) {
+      inquiry.tastingRequest = { requested: true, status: 'requested' };
+    }
+
+    if (action === 'accept') {
+      inquiry.tastingRequest.status = 'accepted';
+      inquiry.tastingStatus = 'confirmed';
+      inquiry.status = 'tasting_scheduled';
+      if (inquiry.tastingRequest.preferredDate) {
+        inquiry.tastingDate = inquiry.tastingRequest.preferredDate;
+      }
+      await inquiry.save();
+
+      await Notification.create({
+        recipient: inquiry.user,
+        recipientRole: 'user',
+        message: `${inquiry.catering?.companyName || 'Caterer'} accepted your food tasting request!`,
+      });
+
+      return res.json({ success: true, message: 'Food tasting request accepted.', data: inquiry });
+    } else if (action === 'reschedule') {
+      if (!rescheduleDate) return respondError(res, 400, 'Please provide a reschedule date.');
+      inquiry.tastingRequest.status = 'rescheduled';
+      inquiry.tastingRequest.rescheduleDate = new Date(rescheduleDate);
+      inquiry.tastingRequest.rescheduleTime = rescheduleTime || '';
+      inquiry.tastingRequest.rescheduleNote = rescheduleNote || '';
+      inquiry.tastingDate = new Date(rescheduleDate);
+      inquiry.tastingStatus = 'rescheduled';
+      await inquiry.save();
+
+      await Notification.create({
+        recipient: inquiry.user,
+        recipientRole: 'user',
+        message: `${inquiry.catering?.companyName || 'Caterer'} proposed rescheduling your food tasting session to ${new Date(rescheduleDate).toLocaleDateString()} ${rescheduleTime || ''}.`,
+      });
+
+      return res.json({ success: true, message: 'Reschedule request sent to customer.', data: inquiry });
+    } else if (action === 'reject') {
+      inquiry.tastingRequest.status = 'rejected';
+      inquiry.tastingStatus = 'rejected';
+      await inquiry.save();
+
+      await Notification.create({
+        recipient: inquiry.user,
+        recipientRole: 'user',
+        message: `${inquiry.catering?.companyName || 'Caterer'} cannot accommodate the requested tasting date.`,
+      });
+
+      return res.json({ success: true, message: 'Tasting request declined.', data: inquiry });
+    }
+
+    return respondError(res, 400, 'Invalid tasting action.');
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const userTastingAction = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid inquiry ID.');
+    const { action } = req.body;
+
+    const inquiry = await CateringInquiry.findOne({ _id: req.params.id, user: req.user.id }).populate('catering', 'companyName');
+    if (!inquiry) return respondError(res, 404, 'Catering enquiry not found.');
+
+    if (action === 'accept' && inquiry.tastingRequest?.rescheduleDate) {
+      inquiry.tastingRequest.preferredDate = inquiry.tastingRequest.rescheduleDate;
+      inquiry.tastingRequest.preferredTime = inquiry.tastingRequest.rescheduleTime;
+      inquiry.tastingDate = inquiry.tastingRequest.rescheduleDate;
+      inquiry.tastingRequest.status = 'accepted';
+      inquiry.tastingStatus = 'confirmed';
+      inquiry.status = 'tasting_scheduled';
+      await inquiry.save();
+
+      await Notification.create({
+        recipient: inquiry.vendor,
+        recipientRole: 'vendor',
+        message: `Customer accepted the rescheduled food tasting on ${new Date(inquiry.tastingDate).toLocaleDateString()} ${inquiry.tastingRequest.preferredTime || ''}.`,
+      });
+
+      return res.json({ success: true, message: 'Rescheduled tasting accepted and confirmed.', data: inquiry });
+    } else if (action === 'reject') {
+      inquiry.tastingRequest.status = 'rejected';
+      inquiry.tastingStatus = 'rejected';
+      await inquiry.save();
+
+      return res.json({ success: true, message: 'Rescheduled tasting declined.', data: inquiry });
+    }
+
+    return respondError(res, 400, 'Invalid user tasting action.');
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const markTastingOk = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid inquiry ID.');
+    const userId = req.user.id;
+    const isVendor = req.user.role === 'vendor';
+
+    const filter = isVendor
+      ? { _id: req.params.id, vendor: userId }
+      : { _id: req.params.id, user: userId };
+
+    const inquiry = await CateringInquiry.findOne(filter).populate('catering', 'companyName');
+    if (!inquiry) return respondError(res, 404, 'Catering enquiry not found.');
+
+    if (!inquiry.tastingRequest) {
+      inquiry.tastingRequest = { requested: true, status: 'accepted' };
+    }
+
+    if (isVendor) {
+      inquiry.tastingRequest.vendorTastingOk = true;
+    } else {
+      inquiry.tastingRequest.userTastingOk = true;
+    }
+
+    if (inquiry.tastingRequest.vendorTastingOk && inquiry.tastingRequest.userTastingOk) {
+      inquiry.tastingRequest.status = 'tasting_ok';
+      inquiry.tastingStatus = 'tasting_ok';
+      inquiry.tastingRequest.tastingOkAt = new Date();
+      inquiry.status = 'tasting_ok';
+    } else {
+      inquiry.tastingStatus = 'tasting_ok';
+      if (inquiry.status === 'tasting_scheduled' || inquiry.status === 'pending') {
+        inquiry.status = 'tasting_ok';
+      }
+    }
+
+    await inquiry.save();
+
+    const recipient = isVendor ? inquiry.user : inquiry.vendor;
+    const recipientRole = isVendor ? 'user' : 'vendor';
+    const senderTitle = isVendor ? (inquiry.catering?.companyName || 'Caterer') : 'Customer';
+
+    await Notification.create({
+      recipient,
+      recipientRole,
+      message: `${senderTitle} confirmed "Testing OK" for the catering session!`,
+    });
+
+    return res.json({
+      success: true,
+      message: 'Testing OK status confirmed.',
+      data: inquiry,
+      bothOk: inquiry.tastingRequest.vendorTastingOk && inquiry.tastingRequest.userTastingOk,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const requestVendorCateringTasting = async (req, res, next) => {
+  req.body.action = 'reschedule';
+  req.body.rescheduleDate = req.body.tastingDate;
+  return vendorTastingAction(req, res, next);
+};
+
+const confirmUserCateringTasting = async (req, res, next) => {
+  req.body.action = 'accept';
+  return userTastingAction(req, res, next);
 };
 
 const updateInquiryStatus = async (req, res, next) => {
@@ -396,5 +628,10 @@ module.exports = {
   getAdminInquiries,
   respondEnquiry,
   sendQuotation,
+  vendorTastingAction,
+  userTastingAction,
+  markTastingOk,
+  requestVendorCateringTasting,
+  confirmUserCateringTasting,
   updateInquiryStatus,
 };

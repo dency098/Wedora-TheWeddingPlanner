@@ -4,6 +4,10 @@ const VenueBooking = require('../models/VenueBooking');
 
 const venueTypes = [
   'Banquet Hall',
+  'Lawn / Farmhouse',
+  'Resort / Hotel',
+  'Open Terrace',
+  'Destination Wedding Property',
   'Wedding Lawn',
   'Resort',
   'Hotel',
@@ -62,11 +66,30 @@ const validateVenueInput = (body, partial = false) => {
   if ((!partial || Object.hasOwn(body, 'venueType')) && !venueTypes.includes(body.venueType)) {
     errors.venueType = 'Select a valid venue type.';
   }
-  if ((!partial || Object.hasOwn(body, 'priceType')) && !['Per Day', 'Per Function', 'Per Plate', 'Package'].includes(body.priceType)) {
+  const allowedPriceTypes = ['Per Day / Per Event', 'Per Plate', 'Hourly Basis', 'Per Day', 'Per Function', 'Package'];
+  if ((!partial || Object.hasOwn(body, 'priceType')) && !allowedPriceTypes.includes(body.priceType)) {
     errors.priceType = 'Select a valid price type.';
   }
 
-  const numericFields = ['minimumGuests', 'maximumGuests', 'seatingCapacity', 'parkingCapacity', 'startingPrice', 'advancePayment', 'eventDuration'];
+  if (body.diningSeatingCapacity && !body.seatingCapacity) {
+    body.seatingCapacity = body.diningSeatingCapacity;
+  }
+  if (body.baseRentalAmount !== undefined && body.startingPrice === undefined) {
+    body.startingPrice = body.baseRentalAmount;
+  }
+
+  if (Object.hasOwn(body, 'tagline') && typeof body.tagline === 'string' && body.tagline.length > 150) {
+    errors.tagline = 'Tagline cannot exceed 150 characters.';
+  }
+
+  if (Object.hasOwn(body, 'establishmentYear') && body.establishmentYear !== '' && body.establishmentYear !== null && body.establishmentYear !== undefined) {
+    const yr = Number(body.establishmentYear);
+    if (!Number.isInteger(yr) || yr < 1800 || yr > 2100) {
+      errors.establishmentYear = 'Enter a valid establishment year (1800-2100).';
+    }
+  }
+
+  const numericFields = ['minimumGuests', 'maximumGuests', 'seatingCapacity', 'diningSeatingCapacity', 'floatingCapacity', 'parkingCapacity', 'startingPrice', 'baseRentalAmount', 'advancePayment', 'eventDuration'];
   for (const field of numericFields) {
     if (!Object.hasOwn(body, field)) {
       if (!partial && ['minimumGuests', 'maximumGuests', 'seatingCapacity', 'startingPrice'].includes(field)) {
@@ -76,9 +99,9 @@ const validateVenueInput = (body, partial = false) => {
     }
     const value = body[field];
     const number = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '') ? Number(value) : Number.NaN;
-    if (!Number.isFinite(number) || number < (field === 'startingPrice' || field === 'parkingCapacity' || field === 'advancePayment' ? 0 : 1)) {
+    if (!Number.isFinite(number) || number < (field === 'startingPrice' || field === 'baseRentalAmount' || field === 'parkingCapacity' || field === 'advancePayment' ? 0 : 1)) {
       errors[field] = `${field} must be a valid non-negative number.`;
-    } else if (['minimumGuests', 'maximumGuests', 'seatingCapacity', 'parkingCapacity'].includes(field) && !Number.isInteger(number)) {
+    } else if (['minimumGuests', 'maximumGuests', 'seatingCapacity', 'diningSeatingCapacity', 'floatingCapacity', 'parkingCapacity'].includes(field) && !Number.isInteger(number)) {
       errors[field] = `${field} must be a whole number.`;
     }
   }
@@ -102,12 +125,12 @@ const validateVenueInput = (body, partial = false) => {
     errors.facilities = 'One or more facilities are invalid.';
   }
 
-  for (const field of ['coverImage', 'venueVideo']) {
-    if (Object.hasOwn(body, field) && typeof body[field] !== 'string') errors[field] = `${field} must be a URL string.`;
-    else if (body[field] && !isHttpUrl(body[field])) errors[field] = `${field} must be a valid HTTPS or HTTP URL.`;
+  for (const field of ['coverImage', 'venueVideo', 'legalProof']) {
+    if (Object.hasOwn(body, field) && body[field] && typeof body[field] !== 'string') errors[field] = `${field} must be a valid file link or URL.`;
+    else if (body[field] && !isHttpUrl(body[field])) errors[field] = `${field} must be a valid file link or URL.`;
   }
-  if (Object.hasOwn(body, 'gallery') && (!Array.isArray(body.gallery) || body.gallery.length > 12 || body.gallery.some((url) => !isHttpUrl(url)))) {
-    errors.gallery = 'Gallery must contain no more than 12 valid image URLs.';
+  if (Object.hasOwn(body, 'gallery') && (!Array.isArray(body.gallery) || body.gallery.length > 15 || body.gallery.some((url) => !isHttpUrl(url)))) {
+    errors.gallery = 'Gallery must contain valid image URLs or paths.';
   }
   if (Object.hasOwn(body, 'additionalCharges') && (!Array.isArray(body.additionalCharges) || body.additionalCharges.length > 20 || body.additionalCharges.some((charge) =>
     !charge || typeof charge.name !== 'string' || !charge.name.trim() ||
@@ -136,12 +159,16 @@ function isHttpUrl(value) {
 }
 
 const editableFields = [
-  'venueName', 'venueType', 'description', 'location', 'city', 'state', 'address',
-  'area', 'landmark', 'contactPhone', 'contactEmail', 'numberOfRooms', 'advancePaymentPercentage', 'eventTypes',
-  'minimumGuests', 'maximumGuests', 'floatingCapacity', 'seatingCapacity', 'parkingCapacity', 'spaces',
-  'startingPrice', 'priceType', 'additionalCharges', 'facilities', 'coverImage', 'gallery', 'venueVideo',
-  'cancellationPolicy', 'advancePayment', 'eventDuration', 'termsAndConditions', 'blockedDates',
-  'baseRentalFee', 'decorationPolicy', 'cateringPolicy', 'alcoholPolicy', 'amenities'
+  'venueName', 'venueType', 'tagline', 'establishmentYear', 'description',
+  'location', 'city', 'state', 'address', 'area', 'landmark', 'pincode', 'googleMapsLink',
+  'primaryContactName', 'contactPhone', 'whatsappNumber', 'contactEmail',
+  'minimumGuests', 'maximumGuests', 'floatingCapacity', 'diningSeatingCapacity', 'seatingCapacity',
+  'availableSpaces', 'parking', 'parkingCapacity', 'numberOfRooms', 'complimentaryRooms',
+  'spaces', 'baseRentalFee', 'baseRentalAmount', 'decorationPolicy', 'cateringPolicy', 'djPolicy',
+  'alcoholPolicy', 'startingPrice', 'priceType', 'gstApplicable', 'advancePaymentPercentage',
+  'additionalCharges', 'eventTypes', 'facilities', 'generalAmenities', 'amenities',
+  'coverImage', 'gallery', 'venueVideo', 'legalProof',
+  'cancellationPolicy', 'advancePayment', 'eventDuration', 'termsAndConditions', 'blockedDates'
 ];
 
 const pickFields = (body, fields) => Object.fromEntries(fields.filter((field) => Object.hasOwn(body, field)).map((field) => [field, body[field]]));
@@ -206,7 +233,7 @@ const listPublicVenues = async (req, res, next) => {
       filter.facilities = { $all: selectedFacilities };
     }
 
-    let venues = await Venue.find(filter).populate('vendor', 'name businessName').sort({ createdAt: -1 }).limit(100).lean();
+    let venues = await Venue.find(filter).select('-legalProof').populate('vendor', 'name businessName').sort({ createdAt: -1 }).limit(100).lean();
     if (date) {
       const eventDate = validDate(date);
       if (!eventDate) return respondError(res, 400, 'Date must use YYYY-MM-DD format.');
@@ -266,6 +293,7 @@ const getPublicVenue = async (req, res, next) => {
   try {
     if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid venue ID.');
     const venue = await Venue.findOne({ _id: req.params.id, ...publicVenueFilter })
+      .select('-legalProof')
       .populate('vendor', 'name businessName businessDescription businessLocation yearsOfExperience profileImage publicContact')
       .lean();
     if (!venue) return respondError(res, 404, 'Venue not found.');

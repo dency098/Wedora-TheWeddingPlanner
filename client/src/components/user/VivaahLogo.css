@@ -1,0 +1,94 @@
+.wedora-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.wedora-logo-img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+/* Navbar: larger, clearly visible within existing 76px desktop / 68px mobile navbar */
+.wedora-logo-img--navbar {
+  height: 74px;
+  max-height: 74px;
+}
+
+/* Auth pages (Login, Register, Forgot Password, Verify Email): prominent above form */
+.wedora-logo-img--auth {
+  height: 140px;
+  max-height: 140px;
+}
+
+/* User dashboard sidebar: clearly legible white crest & tagline at top of dark sidebar */
+.wedora-logo-img--sidebar {
+  height: 118px;
+  max-height: 118px;
+}
+
+/* Footer: clearly visible editorial brand presence */
+.wedora-logo-img--footer {
+  height: 152px;
+  max-height: 152px;
+}
+
+@media (max-width: 991.98px) {
+  .wedora-logo-img--navbar {
+    height: 66px;
+    max-height: 66px;
+  }
+
+  .wedora-logo-img--auth {
+    height: 124px;
+    max-height: 124px;
+  }
+
+  .wedora-logo-img--sidebar {
+    height: 104px;
+    max-height: 104px;
+  }
+
+  .wedora-logo-img--footer {
+    height: 136px;
+    max-height: 136px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .wedora-logo-img--navbar {
+    height: 58px;
+    max-height: 58px;
+  }
+
+  .wedora-logo-img--auth {
+    height: 108px;
+    max-height: 108px;
+  }
+
+  .wedora-logo-img--sidebar {
+    height: 94px;
+    max-height: 94px;
+  }
+
+  .wedora-logo-img--footer {
+    height: 118px;
+    max-height: 118px;
+  }
+}

@@ -68,6 +68,8 @@ const cateringQuotationSchema = new mongoose.Schema(
       enum: ['draft', 'sent', 'viewed', 'accepted', 'revision_requested', 'rejected', 'expired'],
       default: 'sent',
     },
+    mealCategoryPrices: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+    finalizedGuestCount: { type: Number, min: 0 },
     userRevisionNotes: { type: String, trim: true, default: '' },
     sentAt: { type: Date },
     respondedAt: { type: Date },
@@ -95,6 +97,63 @@ const eventSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const customSubEventSchema = new mongoose.Schema(
+  {
+    title: { type: String, trim: true, default: '' },
+    timeSlot: { type: String, trim: true, default: '' },
+    requirements: { type: String, trim: true, default: '' },
+  },
+  { _id: false }
+);
+
+const dayMealItemSchema = new mongoose.Schema(
+  {
+    enabled: { type: Boolean, default: false },
+    timeSlot: { type: String, trim: true, default: '' },
+    preferences: { type: String, trim: true, default: '' },
+  },
+  { _id: false }
+);
+
+const dayScheduleSchema = new mongoose.Schema(
+  {
+    dayNumber: { type: Number, default: 1 },
+    date: { type: Date },
+    generalTimingSlot: { type: String, trim: true, default: 'Full Day' },
+    meals: {
+      breakfast: { type: dayMealItemSchema, default: () => ({}) },
+      lunch: { type: dayMealItemSchema, default: () => ({}) },
+      dinner: { type: dayMealItemSchema, default: () => ({}) },
+    },
+    customSubEvents: [customSubEventSchema],
+    guestCount: { type: Number },
+    notes: { type: String, trim: true, default: '' },
+  },
+  { _id: false }
+);
+
+const tastingRequestSchema = new mongoose.Schema(
+  {
+    requested: { type: Boolean, default: false },
+    preferredDate: { type: Date },
+    preferredTime: { type: String, trim: true, default: '' },
+    visitorCount: { type: Number, default: 2 },
+    message: { type: String, trim: true, default: '' },
+    status: {
+      type: String,
+      enum: ['none', 'requested', 'accepted', 'rescheduled', 'tasting_ok', 'rejected'],
+      default: 'none',
+    },
+    rescheduleDate: { type: Date },
+    rescheduleTime: { type: String, trim: true, default: '' },
+    rescheduleNote: { type: String, trim: true, default: '' },
+    userTastingOk: { type: Boolean, default: false },
+    vendorTastingOk: { type: Boolean, default: false },
+    tastingOkAt: { type: Date },
+  },
+  { _id: false }
+);
+
 const cateringInquirySchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -104,10 +163,13 @@ const cateringInquirySchema = new mongoose.Schema(
     totalGuestCount: { type: Number },
     events: [eventSchema],
     eventSchedule: [eventScheduleItemSchema],
+    multiDaySchedule: [dayScheduleSchema],
+    tastingRequest: { type: tastingRequestSchema, default: () => ({ status: 'none' }) },
     
     // Catering Enquiry Fields
     eventType: { type: String, default: 'Wedding' },
     eventDate: { type: Date },
+    generalTimingSlot: { type: String, trim: true, default: 'Full Day' },
     city: { type: String, default: '' },
     venueName: { type: String, default: '' },
     venueType: { type: String, default: '' },
@@ -129,12 +191,12 @@ const cateringInquirySchema = new mongoose.Schema(
     isTest: { type: Boolean, default: false, index: true },
     status: {
       type: String,
-      enum: ['pending', 'responded', 'accepted', 'revision_requested', 'rejected', 'closed', 'tasting_requested', 'tasting_scheduled', 'quotation_sent', 'cancelled'],
+      enum: ['pending', 'responded', 'accepted', 'revision_requested', 'rejected', 'closed', 'tasting_requested', 'tasting_scheduled', 'tasting_ok', 'quotation_sent', 'cancelled'],
       default: 'pending',
       index: true,
     },
     tastingDate: { type: Date },
-    tastingStatus: { type: String, enum: ['pending', 'confirmed', 'completed', 'rescheduled'] },
+    tastingStatus: { type: String, enum: ['pending', 'confirmed', 'completed', 'rescheduled', 'tasting_ok'] },
     cancellationReason: { type: String, trim: true, maxlength: 1000 },
     cancelledBy: { type: String, enum: ['user', 'vendor', 'admin'] },
     cancelledAt: { type: Date },

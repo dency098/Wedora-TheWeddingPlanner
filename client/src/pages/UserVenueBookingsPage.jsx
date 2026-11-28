@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import UserPortalLayout from '../components/user/UserPortalLayout';
+import WedoraPageBanner from '../components/user/WedoraPageBanner';
 import VenueImage from '../components/VenueImage';
 import {
   confirmVenueVisitProposal,
@@ -10,9 +12,17 @@ import {
 
 const dateLabel = (value) => {
   if (!value) return 'TBD';
-  return new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return new Date(value).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 };
-const formatPrice = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
+
+const formatPrice = (value) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
+
 const todayInputValue = () => {
   const today = new Date();
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -25,21 +35,24 @@ export default function UserVenueBookingsPage() {
   const [notice, setNotice] = useState('');
   const [working, setWorking] = useState('');
 
-  // Quotation View / Action Modal State
   const [activeQuotationEnquiry, setActiveQuotationEnquiry] = useState(null);
   const [revisionMode, setRevisionMode] = useState(false);
   const [revisionNotes, setRevisionNotes] = useState('');
   const [visitEnquiryId, setVisitEnquiryId] = useState('');
   const [visitForm, setVisitForm] = useState({ preferredDate: '', preferredTime: '', visitorCount: 1, message: '' });
-  const summary = enquiries.reduce((counts, enquiry) => {
-    counts.total += 1;
-    if (['pending', 'booking_requested'].includes(enquiry.status)) counts.pending += 1;
-    if (['confirmed', 'booking_confirmed'].includes(enquiry.status) || (enquiry.status === 'accepted' && enquiry.isBookingRecord)) {
-      counts.confirmed += 1;
-    }
-    if (enquiry.status === 'completed') counts.completed += 1;
-    return counts;
-  }, { total: 0, pending: 0, confirmed: 0, completed: 0 });
+
+  const summary = enquiries.reduce(
+    (counts, enquiry) => {
+      counts.total += 1;
+      if (['pending', 'booking_requested'].includes(enquiry.status)) counts.pending += 1;
+      if (['confirmed', 'booking_confirmed'].includes(enquiry.status) || (enquiry.status === 'accepted' && enquiry.isBookingRecord)) {
+        counts.confirmed += 1;
+      }
+      if (enquiry.status === 'completed') counts.completed += 1;
+      return counts;
+    },
+    { total: 0, pending: 0, confirmed: 0, completed: 0 }
+  );
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -48,15 +61,28 @@ export default function UserVenueBookingsPage() {
       const data = await getUserVenueEnquiries();
       setEnquiries(data || []);
     } catch (apiError) {
-      setError(apiError.response?.data?.message || apiError.message || 'Could not load your venue enquiries.');
+      setError(apiError.response?.data?.message || apiError.message || 'Could not load your venue bookings.');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    let active = true;
+    getUserVenueEnquiries()
+      .then((data) => {
+        if (active) setEnquiries(data || []);
+      })
+      .catch((apiError) => {
+        if (active) setError(apiError.response?.data?.message || apiError.message || 'Could not load your venue bookings.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleQuotationAction = async (enquiryId, action) => {
     setWorking(`${action}-${enquiryId}`);
@@ -70,7 +96,7 @@ export default function UserVenueBookingsPage() {
           ? '✓ Quotation accepted! The vendor will coordinate final booking arrangements.'
           : action === 'request_revision'
           ? '✓ Revision request sent to vendor with your notes.'
-          : '✓ Quotation rejected.'
+          : '✓ Quotation declined.'
       );
       setActiveQuotationEnquiry(null);
       setRevisionMode(false);
@@ -120,466 +146,472 @@ export default function UserVenueBookingsPage() {
   };
 
   return (
-    <main className="user-bookings-page container py-4">
-      <header className="user-bookings-heading mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
-        <div>
-          <p className="eyebrow text-uppercase text-primary fw-bold mb-1" style={{ fontSize: '0.8rem' }}>Customer Portal</p>
-          <h1 className="h2 fw-bold text-dark mb-1">My Bookings</h1>
-          <p className="text-muted small mb-0">Track your venue requests, review quotations, and keep your event plans in one place.</p>
-        </div>
-        <Link className="btn btn-primary fw-bold" to="/venues">Explore Venues</Link>
-      </header>
+    <UserPortalLayout pageTitle="My Bookings">
+      <WedoraPageBanner
+        insideContainer
+        theme="calendar"
+        tone="pink"
+        image="/images/indian-mandap-hero.jpg"
+        imageAlt="Beautifully decorated Indian wedding venue"
+        kicker="Venue & Event Reservations"
+        title="My Bookings"
+        subtitle="Track ceremony dates, quotation statuses, site visits, and next steps across your venue requests."
+        actions={
+          <>
+            <Link className="vv-btn-primary btn-sm" to="/venues">Explore Venues</Link>
+            <Link className="vv-btn-sky btn-sm" to="/user/catering-bookings">Catering Bookings</Link>
+            <Link className="vv-btn-outline btn-sm" to="/user/visits">Visit Requests</Link>
+          </>
+        }
+      />
 
-      {notice && <div className="alert alert-success small mb-4">{notice}</div>}
+      {notice && <div className="alert alert-success small mb-3">{notice}</div>}
       {error && (
-        <div className="alert alert-danger d-flex justify-content-between align-items-center mb-4" role="alert">
+        <div className="alert alert-danger d-flex justify-content-between align-items-center small mb-3" role="alert">
           <div><strong>Error:</strong> {error}</div>
-          <button type="button" className="btn btn-sm btn-outline-danger" onClick={refresh}>🔄 Retry</button>
+          <button type="button" className="btn btn-sm btn-outline-danger" onClick={refresh}>Retry</button>
         </div>
       )}
 
-      {loading && <div className="user-bookings-loading text-center py-5 text-muted" role="status">Loading your bookings…</div>}
+      {loading && (
+        <div className="vv-card p-5 text-center" style={{ color: 'var(--vv-text-muted)' }} role="status">
+          Loading your bookings…
+        </div>
+      )}
 
       {!loading && !error && (
-        <section className="row row-cols-2 row-cols-xl-4 g-3 booking-summary-grid mb-4" aria-label="Booking summary">
-          <div className="col"><article className="card booking-summary-card h-100">
-            <span className="summary-card-mark" aria-hidden="true"></span>
-            <span>Total bookings</span>
-            <strong>{summary.total}</strong>
-            <small>Venue requests and bookings</small>
-          </article></div>
-          <div className="col"><article className="card booking-summary-card h-100">
-            <span className="summary-card-mark" aria-hidden="true"></span>
-            <span>Pending</span>
-            <strong>{summary.pending}</strong>
-            <small>Awaiting a response</small>
-          </article></div>
-          <div className="col"><article className="card booking-summary-card h-100">
-            <span className="summary-card-mark" aria-hidden="true"></span>
-            <span>Confirmed</span>
-            <strong>{summary.confirmed}</strong>
-            <small>Confirmed bookings</small>
-          </article></div>
-          <div className="col"><article className="card booking-summary-card h-100">
-            <span className="summary-card-mark" aria-hidden="true"></span>
-            <span>Completed</span>
-            <strong>{summary.completed}</strong>
-            <small>Past completed bookings</small>
-          </article></div>
+        <section className="row row-cols-2 row-cols-xl-4 g-3 mb-4" aria-label="Booking summary">
+          <div className="col">
+            <article className="vv-card p-3 h-100" style={{ borderTop: '3px solid var(--vv-rose)' }}>
+              <span className="small d-block" style={{ color: 'var(--vv-text-muted)' }}>Total Requests</span>
+              <strong className="fs-3 d-block my-1" style={{ fontFamily: 'var(--vv-font-display)' }}>{summary.total}</strong>
+              <small style={{ color: 'var(--vv-text-muted)' }}>Venue enquiries &amp; bookings</small>
+            </article>
+          </div>
+          <div className="col">
+            <article className="vv-card p-3 h-100" style={{ borderTop: '3px solid var(--vv-border-sky)' }}>
+              <span className="small d-block" style={{ color: 'var(--vv-text-muted)' }}>Pending</span>
+              <strong className="fs-3 d-block my-1" style={{ fontFamily: 'var(--vv-font-display)' }}>{summary.pending}</strong>
+              <small style={{ color: 'var(--vv-text-muted)' }}>Awaiting vendor reply</small>
+            </article>
+          </div>
+          <div className="col">
+            <article className="vv-card p-3 h-100" style={{ borderTop: '3px solid var(--vv-champagne)' }}>
+              <span className="small d-block" style={{ color: 'var(--vv-text-muted)' }}>Confirmed</span>
+              <strong className="fs-3 d-block my-1" style={{ fontFamily: 'var(--vv-font-display)' }}>{summary.confirmed}</strong>
+              <small style={{ color: 'var(--vv-text-muted)' }}>Reserved dates</small>
+            </article>
+          </div>
+          <div className="col">
+            <article className="vv-card p-3 h-100" style={{ borderTop: '3px solid var(--vv-rose)' }}>
+              <span className="small d-block" style={{ color: 'var(--vv-text-muted)' }}>Completed</span>
+              <strong className="fs-3 d-block my-1" style={{ fontFamily: 'var(--vv-font-display)' }}>{summary.completed}</strong>
+              <small style={{ color: 'var(--vv-text-muted)' }}>Past events</small>
+            </article>
+          </div>
         </section>
       )}
 
       {!loading && !error && enquiries.length === 0 && (
-        <div className="card user-bookings-empty text-center p-5 border-dashed">
-          <h2 className="h4 fw-bold text-dark mb-2">No venue enquiries submitted yet.</h2>
-          <p className="text-muted small mb-3">Browse our curated wedding venues and send enquiries for your event dates.</p>
-          <div><Link className="btn btn-primary" to="/venues">Browse Wedding Venues</Link></div>
+        <div className="vv-card p-5 text-center">
+          <h2 className="h4 mb-2">No venue bookings or requests yet</h2>
+          <p className="small mb-3" style={{ color: 'var(--vv-text-muted)' }}>
+            Browse curated Indian wedding venues and send enquiries for your ceremony dates.
+          </p>
+          <Link className="vv-btn-primary" to="/venues">Browse Wedding Venues</Link>
         </div>
       )}
 
       {!loading && enquiries.length > 0 && (
-        <div className="row g-4">
+        <div className="d-flex flex-column gap-4">
           {enquiries.map((enquiry) => {
-            const schedule = enquiry.eventSchedule && enquiry.eventSchedule.length > 0
-              ? enquiry.eventSchedule
-              : [{ eventType: enquiry.eventType, eventDate: enquiry.eventDate, guestCount: enquiry.guestCount, city: enquiry.city }];
-            
+            const schedule =
+              enquiry.eventSchedule && enquiry.eventSchedule.length > 0
+                ? enquiry.eventSchedule
+                : [{ eventType: enquiry.eventType, eventDate: enquiry.eventDate, guestCount: enquiry.guestCount, city: enquiry.city }];
+
             const q = enquiry.quotation;
             const bookingAmount = q?.totalEstimatedAmount ?? enquiry.response?.estimatedPrice ?? enquiry.estimatedPrice;
 
             return (
-              <div className="col-12" key={enquiry._id}>
-                <article className={`card user-booking-card user-venue-request-card shadow-sm border rounded-3 p-4 bg-white${enquiry.venue?.coverImage ? ' has-venue-image' : ''}`}>
+              <article className="vv-card p-4" key={enquiry._id}>
+                <div className="row g-4">
                   {enquiry.venue?.coverImage && (
-                    <VenueImage
-                      className="user-booking-image"
-                      src={enquiry.venue.coverImage}
-                      alt={`${enquiry.venueName || enquiry.venue?.venueName || 'Venue'}`}
-                    />
+                    <div className="col-lg-3">
+                      <VenueImage
+                        src={enquiry.venue.coverImage}
+                        alt={enquiry.venueName || enquiry.venue?.venueName || 'Venue'}
+                        className="w-100 rounded-3 border"
+                        style={{ height: '190px', objectFit: 'cover', borderColor: 'var(--vv-border)' }}
+                      />
+                    </div>
                   )}
-                  <div className="user-booking-info">
-                  <div className="user-booking-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-                    <div>
-                      <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-                        <span className="badge user-booking-kind px-2 py-1">
-                          {enquiry.isBookingRecord ? 'Venue booking' : `Venue request · ${schedule.length} function${schedule.length > 1 ? 's' : ''}`}
-                        </span>
-                        {q?.quotationStatus && (
-                          <span className={`badge user-quote-status user-quote-${q.quotationStatus} px-2 py-1`}>
-                            Quote {q.quotationStatus.replace('_', ' ')}
+
+                  <div className={enquiry.venue?.coverImage ? 'col-lg-9' : 'col-12'}>
+                    <div className="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                      <div>
+                        <div className="d-flex flex-wrap gap-2 mb-1">
+                          <span className="vv-tag">
+                            {enquiry.isBookingRecord ? 'Venue Booking' : `Venue Request · ${schedule.length} Function${schedule.length > 1 ? 's' : ''}`}
                           </span>
-                        )}
-                      </div>
-                      <h3 className="h5 fw-bold text-dark mb-1">
-                        {enquiry.venueName || enquiry.venue?.venueName || 'Venue'}
-                      </h3>
-                      <p className="user-booking-vendor text-muted small mb-0">
-                        <span>{enquiry.city || enquiry.venue?.city || 'Location not provided'}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{enquiry.vendor?.businessName || enquiry.vendor?.name || 'Venue vendor'}</span>
-                      </p>
-                    </div>
-
-                    <span className={`badge user-booking-status booking-status-${enquiry.status}`}>
-                      {enquiry.status === 'quotation_sent' ? 'Quotation received' : enquiry.status.replace('_', ' ')}
-                    </span>
-                  </div>
-
-                  {/* MULTI-DATE SCHEDULE BREAKDOWN */}
-                  <div className="user-booking-schedule p-3 rounded mb-3">
-                    <h4 className="h6 fw-bold text-dark mb-2">Event schedule</h4>
-                    <div className="row g-2">
-                      {schedule.map((item, idx) => (
-                        <div className="col-12 col-md-4" key={idx}>
-                          <div className="user-booking-event p-2 border bg-white rounded small">
-                            <strong className="d-block text-primary">{item.eventType || 'Function'}</strong>
-                            <div className="user-booking-event-meta"><span>Date</span><strong>{dateLabel(item.eventDate)}</strong></div>
-                            <div className="user-booking-event-meta"><span>Guests</span><strong>{item.guestCount ?? '—'}</strong></div>
-                            {(item.startTime || item.endTime) && (
-                              <div className="user-booking-event-meta"><span>Time</span><strong>{item.startTime || '—'}{item.endTime ? `–${item.endTime}` : ''}</strong></div>
-                            )}
-                            {item.requirements && <p className="user-booking-requirements"><strong>Requirements:</strong> {item.requirements}</p>}
-                            {item.notes && <p className="user-booking-notes">{item.notes}</p>}
-                          </div>
+                          {q?.quotationStatus && (
+                            <span className={`vv-status-badge vv-status-${q.quotationStatus}`}>
+                              Quote {q.quotationStatus.replace('_', ' ')}
+                            </span>
+                          )}
                         </div>
-                      ))}
+                        <h3 className="h4 fw-bold mb-1">{enquiry.venueName || enquiry.venue?.venueName || 'Venue'}</h3>
+                        <small style={{ color: 'var(--vv-text-muted)' }}>
+                          {enquiry.city || enquiry.venue?.city || 'City TBD'} · {enquiry.vendor?.businessName || enquiry.vendor?.name || 'Venue Partner'}
+                        </small>
+                      </div>
+
+                      <span className={`vv-status-badge vv-status-${enquiry.status}`}>
+                        {enquiry.status === 'quotation_sent' ? 'Quotation Received' : enquiry.status.replace('_', ' ')}
+                      </span>
                     </div>
-                  </div>
 
-                  <div className="user-booking-facts">
-                    <div><span>Booking ID</span><strong title={enquiry._id}>{enquiry._id}</strong></div>
-                    <div><span>Booking amount</span><strong>{bookingAmount !== undefined && bookingAmount !== null ? formatPrice(bookingAmount) : 'Not quoted yet'}</strong></div>
-                  </div>
-
-                  {/* VENDOR QUICK RESPONSE / QUOTATION STATUS */}
-                  {enquiry.response && !q && (
-                    <div className="user-vendor-response p-3 rounded mb-3 small text-dark">
-                      <p className="fw-bold mb-1">Vendor Availability Update: {enquiry.response.availabilityStatus === 'available' ? '✓ Dates Available' : 'Unavailable'}</p>
-                      {enquiry.response.estimatedPrice > 0 && <p className="mb-1">Estimated Quote: <strong>{formatPrice(enquiry.response.estimatedPrice)}</strong></p>}
-                      {enquiry.response.vendorMessage && <p className="mb-0">"{enquiry.response.vendorMessage}"</p>}
-                    </div>
-                  )}
-
-                  {enquiry.response?.eventAvailabilities?.length > 0 && (
-                    <section className="user-vendor-response p-3 rounded mb-3 small text-dark" aria-label="Vendor availability by event date">
-                      <strong className="d-block mb-2">Availability by event date</strong>
+                    {/* Ceremony Dates Grid */}
+                    <div className="p-3 rounded-3 vv-surface-soft-pink mb-3">
+                      <h4 className="small fw-bold text-uppercase mb-2" style={{ color: 'var(--vv-text-muted)', letterSpacing: '0.06em' }}>
+                        Scheduled Ceremony Dates
+                      </h4>
                       <div className="row g-2">
-                        {enquiry.response.eventAvailabilities.map((event) => (
-                          <div className="col-12 col-md-6" key={event.eventIndex}>
-                            <div className="p-2 bg-white border rounded h-100">
-                              <strong>{event.eventType} · {dateLabel(event.eventDate)}</strong>
-                              <div className="my-1">
-                                <span className={`badge ${event.status === 'available' ? 'text-bg-success' : event.status === 'not_available' ? 'text-bg-danger' : 'text-bg-warning'}`}>
-                                  {event.status.replaceAll('_', ' ')}
-                                </span>
-                              </div>
-                              {event.reason && <p className="mb-1">{event.reason}</p>}
-                              {event.alternativeDate && <p className="mb-0">Alternative date: <strong>{dateLabel(event.alternativeDate)}</strong></p>}
+                        {schedule.map((item, idx) => (
+                          <div className="col-12 col-md-4" key={idx}>
+                            <div className="p-2 bg-white rounded-3 border small" style={{ borderColor: 'var(--vv-border)' }}>
+                              <strong className="d-block" style={{ color: 'var(--vv-rose-deep)' }}>{item.eventType || 'Function'}</strong>
+                              <div>Date: <strong>{dateLabel(item.eventDate)}</strong></div>
+                              <div>Guests: <strong>{item.guestCount ?? '—'}</strong></div>
+                              {(item.startTime || item.endTime) && (
+                                <div>Time: <strong>{item.startTime || '—'}{item.endTime ? `–${item.endTime}` : ''}</strong></div>
+                              )}
                             </div>
                           </div>
                         ))}
                       </div>
-                      {enquiry.response.vendorMessage && <p className="mt-2 mb-0">{enquiry.response.vendorMessage}</p>}
-                    </section>
-                  )}
+                    </div>
 
-                  {q && (
-                    <div className="user-quotation-summary p-3 rounded mb-3 small text-dark">
-                      <div className="d-flex justify-content-between align-items-center mb-2">
-                        <strong className="fs-6">Itemized quotation</strong>
-                        <span className="badge">{q.quotationStatus?.replace('_', ' ')}</span>
+                    <div className="row g-2 small mb-3">
+                      <div className="col-sm-6">
+                        <span style={{ color: 'var(--vv-text-muted)' }}>Estimated / Quoted Amount: </span>
+                        <strong>{bookingAmount !== undefined && bookingAmount !== null ? formatPrice(bookingAmount) : 'Not quoted yet'}</strong>
                       </div>
-                      <div className="row g-2">
-                        <div className="col-6 col-md-3">Base Price: <strong>{formatPrice(q.baseVenuePrice)}</strong></div>
-                        <div className="col-6 col-md-3">Total Estimate: <strong className="user-quotation-total fs-6">{formatPrice(q.totalEstimatedAmount)}</strong></div>
-                        <div className="col-6 col-md-3">Advance Required ({q.advancePercentage}%): <strong>{formatPrice(q.advanceAmount)}</strong></div>
-                        <div className="col-6 col-md-3">Remaining: <strong>{formatPrice(q.remainingAmount)}</strong></div>
+                      <div className="col-sm-6 text-sm-end">
+                        <span style={{ color: 'var(--vv-text-muted)' }}>Reference ID: </span>
+                        <code>{enquiry._id.slice(-8).toUpperCase()}</code>
                       </div>
                     </div>
-                  )}
 
-                  {!enquiry.isBookingRecord && q?.quotationStatus === 'accepted' && (
-                    <section className="user-visit-workflow p-3 rounded mb-3" aria-label="Venue visit">
-                      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                        <strong className="fs-6">Venue visit</strong>
-                        {enquiry.visit?.status && <span className="badge text-bg-light">{enquiry.visit.status.replaceAll('_', ' ')}</span>}
+                    {enquiry.response && !q && (
+                      <div className="p-3 rounded-3 vv-surface-sky small mb-3">
+                        <strong className="d-block mb-1">
+                          Vendor Availability: {enquiry.response.availabilityStatus === 'available' ? 'Dates Available' : 'Unavailable'}
+                        </strong>
+                        {enquiry.response.estimatedPrice > 0 && (
+                          <div className="mb-1">Estimated Quote: <strong>{formatPrice(enquiry.response.estimatedPrice)}</strong></div>
+                        )}
+                        {enquiry.response.vendorMessage && <p className="mb-0">“{enquiry.response.vendorMessage}”</p>}
                       </div>
-                      {enquiry.visit ? (
-                        <>
-                          <div className="row g-2 small text-dark">
-                            <div className="col-12 col-md-6">Requested date and time: <strong>{dateLabel(enquiry.visit.preferredDate)} at {enquiry.visit.preferredTime}</strong></div>
-                            <div className="col-12 col-md-6">Visitors: <strong>{enquiry.visit.visitorCount}</strong></div>
-                            <div className="col-12">Quotation reference: <strong>Revision {enquiry.visit.quotationRevision}</strong></div>
-                            {enquiry.visit.message && <div className="col-12">Your message: {enquiry.visit.message}</div>}
-                            {enquiry.visit.proposedDate && <div className="col-12">Vendor proposed: <strong>{dateLabel(enquiry.visit.proposedDate)} at {enquiry.visit.proposedTime}</strong></div>}
-                            {enquiry.visit.vendorMessage && <div className="col-12">Vendor response: {enquiry.visit.vendorMessage}</div>}
+                    )}
+
+                    {q && (
+                      <div className="p-3 rounded-3 vv-surface-sky small mb-3">
+                        <div className="d-flex justify-content-between align-items-center mb-2">
+                          <strong>Itemized Quotation Summary</strong>
+                          <span className={`vv-status-badge vv-status-${q.quotationStatus}`}>{q.quotationStatus?.replace('_', ' ')}</span>
+                        </div>
+                        <div className="row g-2">
+                          <div className="col-6 col-md-3">Base Price: <strong>{formatPrice(q.baseVenuePrice)}</strong></div>
+                          <div className="col-6 col-md-3">Total: <strong>{formatPrice(q.totalEstimatedAmount)}</strong></div>
+                          <div className="col-6 col-md-3">Advance ({q.advancePercentage}%): <strong>{formatPrice(q.advanceAmount)}</strong></div>
+                          <div className="col-6 col-md-3">Remaining: <strong>{formatPrice(q.remainingAmount)}</strong></div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Venue Visit Workflow */}
+                    {!enquiry.isBookingRecord && q?.quotationStatus === 'accepted' && (
+                      <section className="p-3 rounded-3 border mb-3 small" style={{ borderColor: 'var(--vv-border-sky)', backgroundColor: '#FFFFFF' }}>
+                        <div className="d-flex justify-content-between align-items-center mb-2">
+                          <strong>Venue Site Visit</strong>
+                          {enquiry.visit?.status && (
+                            <span className={`vv-status-badge vv-status-${enquiry.visit.status}`}>
+                              {enquiry.visit.status.replaceAll('_', ' ')}
+                            </span>
+                          )}
+                        </div>
+                        {enquiry.visit ? (
+                          <div>
+                            <p className="mb-1">
+                              Requested: <strong>{dateLabel(enquiry.visit.preferredDate)} at {enquiry.visit.preferredTime}</strong> · {enquiry.visit.visitorCount} visitor(s)
+                            </p>
+                            {enquiry.visit.proposedDate && (
+                              <p className="mb-1">
+                                Vendor Proposed: <strong>{dateLabel(enquiry.visit.proposedDate)} at {enquiry.visit.proposedTime}</strong>
+                              </p>
+                            )}
+                            {enquiry.visit.vendorMessage && <p className="mb-1">Vendor note: {enquiry.visit.vendorMessage}</p>}
+                            {enquiry.visit.status === 'proposed' && (
+                              <button
+                                type="button"
+                                className="vv-btn-primary btn-sm mt-2"
+                                disabled={working === `confirm-visit-${enquiry._id}`}
+                                onClick={() => handleConfirmProposedVisit(enquiry._id)}
+                              >
+                                {working === `confirm-visit-${enquiry._id}` ? 'Confirming…' : 'Confirm Proposed Time'}
+                              </button>
+                            )}
+                            {enquiry.visit.status === 'rejected' && (
+                              <button
+                                type="button"
+                                className="vv-btn-rose btn-sm mt-2"
+                                onClick={() => {
+                                  setVisitEnquiryId(enquiry._id);
+                                  setVisitForm({ preferredDate: '', preferredTime: '', visitorCount: 1, message: '' });
+                                }}
+                              >
+                                Request Another Visit
+                              </button>
+                            )}
                           </div>
-                          {enquiry.visit.status === 'proposed' && (
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-success mt-3"
-                              disabled={working === `confirm-visit-${enquiry._id}`}
-                              onClick={() => handleConfirmProposedVisit(enquiry._id)}
-                            >
-                              {working === `confirm-visit-${enquiry._id}` ? 'Confirming…' : 'Confirm Proposed Time'}
-                            </button>
-                          )}
-                          {enquiry.visit.status === 'rejected' && (
-                            <button
-                              type="button"
-                              className="btn btn-outline-primary mt-3"
-                              onClick={() => {
-                                setVisitEnquiryId(enquiry._id);
-                                setVisitForm({ preferredDate: '', preferredTime: '', visitorCount: 1, message: '' });
-                              }}
-                            >
-                              Request Another Visit
-                            </button>
-                          )}
-                        </>
-                      ) : (
+                        ) : (
+                          <button
+                            type="button"
+                            className="vv-btn-sky btn-sm"
+                            onClick={() => {
+                              setVisitEnquiryId(visitEnquiryId === enquiry._id ? '' : enquiry._id);
+                              setVisitForm({ preferredDate: '', preferredTime: '', visitorCount: 1, message: '' });
+                            }}
+                          >
+                            Schedule Venue Visit
+                          </button>
+                        )}
+
+                        {visitEnquiryId === enquiry._id && (
+                          <form className="mt-3 p-3 rounded-3 vv-surface-soft-pink" onSubmit={(event) => handleVisitRequest(event, enquiry._id)}>
+                            <div className="row g-2">
+                              <div className="col-md-4">
+                                <label className="form-label small fw-semibold" htmlFor={`visit-date-${enquiry._id}`}>Preferred Date</label>
+                                <input id={`visit-date-${enquiry._id}`} type="date" className="form-control form-control-sm" min={todayInputValue()} required value={visitForm.preferredDate} onChange={(e) => setVisitForm((p) => ({ ...p, preferredDate: e.target.value }))} />
+                              </div>
+                              <div className="col-md-4">
+                                <label className="form-label small fw-semibold" htmlFor={`visit-time-${enquiry._id}`}>Preferred Time</label>
+                                <input id={`visit-time-${enquiry._id}`} type="time" className="form-control form-control-sm" required value={visitForm.preferredTime} onChange={(e) => setVisitForm((p) => ({ ...p, preferredTime: e.target.value }))} />
+                              </div>
+                              <div className="col-md-4">
+                                <label className="form-label small fw-semibold" htmlFor={`visit-count-${enquiry._id}`}>Visitors</label>
+                                <input id={`visit-count-${enquiry._id}`} type="number" className="form-control form-control-sm" min="1" required value={visitForm.visitorCount} onChange={(e) => setVisitForm((p) => ({ ...p, visitorCount: e.target.value }))} />
+                              </div>
+                              <div className="col-12">
+                                <label className="form-label small fw-semibold" htmlFor={`visit-message-${enquiry._id}`}>Message (optional)</label>
+                                <textarea id={`visit-message-${enquiry._id}`} className="form-control form-control-sm" rows="2" value={visitForm.message} onChange={(e) => setVisitForm((p) => ({ ...p, message: e.target.value }))} />
+                              </div>
+                            </div>
+                            <div className="d-flex justify-content-end gap-2 mt-2">
+                              <button type="button" className="vv-btn-outline btn-sm" onClick={() => setVisitEnquiryId('')}>Cancel</button>
+                              <button type="submit" className="vv-btn-primary btn-sm" disabled={working === `visit-${enquiry._id}`}>
+                                {working === `visit-${enquiry._id}` ? 'Submitting…' : 'Send Visit Request'}
+                              </button>
+                            </div>
+                          </form>
+                        )}
+                      </section>
+                    )}
+
+                    {/* Action Buttons */}
+                    <div className="d-flex justify-content-end flex-wrap gap-2">
+                      {enquiry.isBookingRecord && (
+                        <Link to={`/user/bookings/${enquiry._id}`} className="vv-btn-outline btn-sm">
+                          View Booking Timeline
+                        </Link>
+                      )}
+                      {q && (
                         <button
                           type="button"
-                          className="btn btn-outline-primary"
+                          className="vv-btn-primary btn-sm"
                           onClick={() => {
-                            setVisitEnquiryId(visitEnquiryId === enquiry._id ? '' : enquiry._id);
-                            setVisitForm({ preferredDate: '', preferredTime: '', visitorCount: 1, message: '' });
+                            setActiveQuotationEnquiry(enquiry);
+                            setRevisionMode(false);
                           }}
                         >
-                          Visit Venue
+                          {['sent', 'revision_requested'].includes(q.quotationStatus)
+                            ? 'Review Full Quotation & Respond'
+                            : 'View Full Quotation'}
                         </button>
                       )}
-
-                      {visitEnquiryId === enquiry._id && (
-                        <form className="mt-3 p-3 bg-white border rounded" onSubmit={(event) => handleVisitRequest(event, enquiry._id)}>
-                          <h4 className="h6 fw-bold">Request a venue visit</h4>
-                          <div className="row g-2">
-                            <div className="col-12 col-md-4">
-                              <label className="form-label small fw-bold" htmlFor={`visit-date-${enquiry._id}`}>Preferred date</label>
-                              <input id={`visit-date-${enquiry._id}`} type="date" className="form-control" min={todayInputValue()} required value={visitForm.preferredDate} onChange={(event) => setVisitForm((previous) => ({ ...previous, preferredDate: event.target.value }))} />
-                            </div>
-                            <div className="col-12 col-md-4">
-                              <label className="form-label small fw-bold" htmlFor={`visit-time-${enquiry._id}`}>Preferred time</label>
-                              <input id={`visit-time-${enquiry._id}`} type="time" className="form-control" required value={visitForm.preferredTime} onChange={(event) => setVisitForm((previous) => ({ ...previous, preferredTime: event.target.value }))} />
-                            </div>
-                            <div className="col-12 col-md-4">
-                              <label className="form-label small fw-bold" htmlFor={`visit-count-${enquiry._id}`}>Number of visitors</label>
-                              <input id={`visit-count-${enquiry._id}`} type="number" className="form-control" min="1" step="1" required value={visitForm.visitorCount} onChange={(event) => setVisitForm((previous) => ({ ...previous, visitorCount: event.target.value }))} />
-                            </div>
-                            <div className="col-12">
-                              <label className="form-label small fw-bold" htmlFor={`visit-message-${enquiry._id}`}>Message to the vendor (optional)</label>
-                              <textarea id={`visit-message-${enquiry._id}`} className="form-control" rows="2" maxLength="2000" value={visitForm.message} onChange={(event) => setVisitForm((previous) => ({ ...previous, message: event.target.value }))} />
-                            </div>
-                          </div>
-                          <div className="d-flex justify-content-end gap-2 mt-3">
-                            <button type="button" className="btn btn-sm btn-secondary" onClick={() => setVisitEnquiryId('')}>Cancel</button>
-                            <button type="submit" className="btn btn-sm btn-primary" disabled={working === `visit-${enquiry._id}`}>
-                              {working === `visit-${enquiry._id}` ? 'Submitting…' : 'Send Visit Request'}
-                            </button>
-                          </div>
-                        </form>
-                      )}
-                    </section>
-                  )}
-
-                  {/* ACTION BUTTONS */}
-                  <div className="d-flex justify-content-end gap-2">
-                    {q && (
-                      <button
-                        type="button"
-                        className="btn btn-primary fw-bold"
-                        onClick={() => {
-                          setActiveQuotationEnquiry(enquiry);
-                          setRevisionMode(false);
-                        }}
-                      >
-                        {['sent', 'revision_requested'].includes(q.quotationStatus)
-                          ? '🔍 View Full Quotation Breakdown & Respond'
-                          : '🔍 View Full Quotation'}
-                      </button>
-                    )}
+                    </div>
                   </div>
-                  </div>
-                </article>
-              </div>
+                </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      {/* FULL QUOTATION DETAILS & RESPONSE MODAL */}
+      {/* Full Quotation Breakdown Modal */}
       {activeQuotationEnquiry && (
-        <div className="modal-overlay position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50 d-flex align-items-center justify-content-center overflow-auto py-4" style={{ zIndex: 1060 }}>
-          <div className="card shadow-lg border-0 rounded-3 p-4 my-auto" style={{ maxWidth: '720px', width: '95%' }}>
-            <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+        <div className="vv-modal-backdrop">
+          <div className="vv-modal-dialog p-4" style={{ maxWidth: '720px' }}>
+            <div className="d-flex justify-content-between align-items-start pb-3 mb-3 border-bottom" style={{ borderColor: 'var(--vv-border)' }}>
               <div>
-                <h3 className="h5 fw-bold text-dark mb-0">📄 Formal Quotation Breakdown</h3>
-                <p className="text-muted small mb-0">Venue: <strong>{activeQuotationEnquiry.venueName}</strong> · Vendor: <strong>{activeQuotationEnquiry.vendor?.businessName || activeQuotationEnquiry.vendor?.name}</strong></p>
+                <span className="vv-kicker">Official Price Quotation</span>
+                <h3 className="h4 fw-bold mt-1 mb-0">
+                  {activeQuotationEnquiry.quotation.quotationNumber || 'Formal Price Quotation'}
+                </h3>
+                <small style={{ color: 'var(--vv-text-muted)' }}>
+                  Venue: <strong>{activeQuotationEnquiry.venueName}</strong> · Vendor: <strong>{activeQuotationEnquiry.vendor?.businessName || activeQuotationEnquiry.vendor?.name}</strong>
+                </small>
               </div>
-              <button type="button" className="btn-close" onClick={() => setActiveQuotationEnquiry(null)}></button>
+              <button type="button" className="btn-close" onClick={() => setActiveQuotationEnquiry(null)} aria-label="Close" />
             </div>
 
-            {activeQuotationEnquiry.quotation && (
-              <div>
-                {/* EVENT BREAKDOWN */}
-                {activeQuotationEnquiry.quotation.eventsBreakdown?.length > 0 && (
-                  <div className="p-3 bg-light rounded border mb-3">
-                    <h4 className="h6 fw-bold text-dark mb-2">Event Function Charges</h4>
-                    {activeQuotationEnquiry.quotation.eventsBreakdown.map((item, idx) => (
-                      <div key={idx} className="d-flex justify-content-between align-items-center py-1 border-bottom small">
-                        <div>
-                          <strong>{item.eventType}</strong> ({dateLabel(item.eventDate)}) — <span className="text-muted">{item.guestCount} guests</span>
-                        </div>
-                        <strong className="text-dark">{formatPrice(item.charge)}</strong>
+            {activeQuotationEnquiry.quotation && (() => {
+              const q = activeQuotationEnquiry.quotation;
+              const basePrice = Number(q.baseVenuePrice || 0);
+              const customCharges = Number(q.additionalCustomizationCharges || q.additionalServiceCharges || 0);
+              const gstPct = Number(q.gstPercentage !== undefined ? q.gstPercentage : 18);
+              const gstAmt = Number(q.tax || q.gstAmount || Math.round((basePrice + customCharges) * (gstPct / 100)));
+              const grandTotal = Number(q.grandTotalAmount || q.totalEstimatedAmount || basePrice + customCharges + gstAmt);
+              const discPct = Number(q.discountPercentage || 0);
+              const discAmt = Number(q.discount || Math.round(grandTotal * (discPct / 100)));
+              const finalAmount = Number(q.finalPayableAmount || Math.max(0, grandTotal - discAmt));
+              const advPct = Number(q.advancePercentage || 30);
+              const advAmt = Number(q.advanceAmount || Math.round(finalAmount * (advPct / 100)));
+              const secDeposit = Number(q.securityDeposit || basePrice + 100000);
+              const totalAtBooking = Number(q.totalPayableAtBooking || advAmt + secDeposit);
+
+              return (
+                <div className="overflow-auto pe-1" style={{ maxHeight: '70vh' }}>
+                  <div className="p-3 rounded-3 vv-surface-soft-pink mb-3 small">
+                    <div className="row g-2">
+                      <div className="col-md-4">
+                        <span className="d-block" style={{ color: 'var(--vv-text-muted)' }}>Quotation Number</span>
+                        <strong>{q.quotationNumber || `QTN-${activeQuotationEnquiry._id.slice(-6).toUpperCase()}`}</strong>
                       </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* ITEMIZATION TABLE */}
-                <div className="table-responsive mb-3">
-                  <table className="table table-bordered table-sm text-secondary small">
-                    <tbody>
-                      <tr>
-                        <td>Base Venue Rental Charge</td>
-                        <td className="text-end fw-bold">{formatPrice(activeQuotationEnquiry.quotation.baseVenuePrice)}</td>
-                      </tr>
-                      {activeQuotationEnquiry.quotation.perEventTotal > 0 && (
-                        <tr>
-                          <td>Per-Event Total Charges</td>
-                          <td className="text-end fw-bold">{formatPrice(activeQuotationEnquiry.quotation.perEventTotal)}</td>
-                        </tr>
-                      )}
-                      {activeQuotationEnquiry.quotation.additionalServiceCharges > 0 && (
-                        <tr>
-                          <td>Additional Service Charges</td>
-                          <td className="text-end fw-bold">{formatPrice(activeQuotationEnquiry.quotation.additionalServiceCharges)}</td>
-                        </tr>
-                      )}
-                      {activeQuotationEnquiry.quotation.cateringCharges > 0 && (
-                        <tr>
-                          <td>Catering Charges</td>
-                          <td className="text-end fw-bold">{formatPrice(activeQuotationEnquiry.quotation.cateringCharges)}</td>
-                        </tr>
-                      )}
-                      {activeQuotationEnquiry.quotation.decorationCharges > 0 && (
-                        <tr>
-                          <td>Decoration Charges</td>
-                          <td className="text-end fw-bold">{formatPrice(activeQuotationEnquiry.quotation.decorationCharges)}</td>
-                        </tr>
-                      )}
-                      {activeQuotationEnquiry.quotation.tax > 0 && (
-                        <tr>
-                          <td>Taxes & Fees</td>
-                          <td className="text-end fw-bold">{formatPrice(activeQuotationEnquiry.quotation.tax)}</td>
-                        </tr>
-                      )}
-                      {activeQuotationEnquiry.quotation.discount > 0 && (
-                        <tr>
-                          <td className="text-danger">Discount</td>
-                          <td className="text-end fw-bold text-danger">-{formatPrice(activeQuotationEnquiry.quotation.discount)}</td>
-                        </tr>
-                      )}
-                      <tr className="table-primary fw-bold">
-                        <td className="fs-6">Total Estimated Amount</td>
-                        <td className="text-end fs-6 text-primary">{formatPrice(activeQuotationEnquiry.quotation.totalEstimatedAmount)}</td>
-                      </tr>
-                      <tr>
-                        <td>Advance Required ({activeQuotationEnquiry.quotation.advancePercentage}%)</td>
-                        <td className="text-end fw-bold text-success">{formatPrice(activeQuotationEnquiry.quotation.advanceAmount)}</td>
-                      </tr>
-                      <tr>
-                        <td>Remaining Balance</td>
-                        <td className="text-end fw-bold">{formatPrice(activeQuotationEnquiry.quotation.remainingAmount)}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                {activeQuotationEnquiry.quotation.paymentTerms && (
-                  <div className="p-2 bg-light border rounded mb-2 small">
-                    <strong>Payment Terms:</strong> {activeQuotationEnquiry.quotation.paymentTerms}
-                  </div>
-                )}
-
-                {activeQuotationEnquiry.quotation.validUntil && (
-                  <div className="p-2 bg-light border rounded mb-2 small">
-                    <strong>Valid until:</strong> {dateLabel(activeQuotationEnquiry.quotation.validUntil)}
-                  </div>
-                )}
-
-                {activeQuotationEnquiry.quotation.vendorNotes && (
-                  <div className="p-2 bg-light border rounded mb-3 small">
-                    <strong>Vendor Notes & Inclusions:</strong> "{activeQuotationEnquiry.quotation.vendorNotes}"
-                  </div>
-                )}
-
-                {activeQuotationEnquiry.quotation.termsAndConditions && (
-                  <div className="p-2 bg-light border rounded mb-3 small">
-                    <strong>Terms & Conditions:</strong> {activeQuotationEnquiry.quotation.termsAndConditions}
-                  </div>
-                )}
-
-                {/* REVISION REQUEST TEXT AREA */}
-                {revisionMode && (
-                  <div className="p-3 bg-warning-subtle border border-warning rounded mb-3">
-                    <label className="form-label small fw-bold text-dark">Request Changes / Revision Notes for Vendor *</label>
-                    <textarea
-                      className="form-control form-control-sm mb-2"
-                      rows="3"
-                      placeholder="Specify your requested price adjustments, date changes, or requirement updates..."
-                      value={revisionNotes}
-                      onChange={(e) => setRevisionNotes(e.target.value)}
-                    />
-                    <div className="d-flex justify-content-end gap-2">
-                      <button type="button" className="btn btn-sm btn-secondary" onClick={() => setRevisionMode(false)}>Cancel</button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-warning fw-bold"
-                        disabled={!revisionNotes.trim() || working.includes(activeQuotationEnquiry._id)}
-                        onClick={() => handleQuotationAction(activeQuotationEnquiry._id, 'request_revision')}
-                      >
-                        Submit Revision Request
-                      </button>
+                      <div className="col-md-4">
+                        <span className="d-block" style={{ color: 'var(--vv-text-muted)' }}>Issued Date</span>
+                        <strong>{q.quotationDate ? dateLabel(q.quotationDate) : dateLabel(q.sentAt || new Date())}</strong>
+                      </div>
+                      <div className="col-md-4">
+                        <span className="d-block" style={{ color: 'var(--vv-text-muted)' }}>Valid Until</span>
+                        <strong>{q.validUntil ? dateLabel(q.validUntil) : '14 days from issue'}</strong>
+                      </div>
                     </div>
                   </div>
-                )}
 
-                {/* USER ACTION BUTTONS */}
-                {!revisionMode && ['sent', 'revision_requested'].includes(activeQuotationEnquiry.quotation.quotationStatus) && (
-                  <div className="d-flex justify-content-between align-items-center pt-2 border-top flex-wrap gap-2">
-                    <button
-                      type="button"
-                      className="btn btn-outline-danger"
-                      disabled={working.includes(activeQuotationEnquiry._id)}
-                      onClick={() => handleQuotationAction(activeQuotationEnquiry._id, 'reject')}
-                    >
-                      Decline Quotation
-                    </button>
-                    <div className="d-flex gap-2">
+                  <div className="p-3 rounded-3 border mb-3" style={{ borderColor: 'var(--vv-border)' }}>
+                    <h4 className="h6 fw-bold mb-2">Pricing Breakdown</h4>
+                    <table className="table table-sm mb-0 small">
+                      <tbody>
+                        <tr>
+                          <td>Base Venue Rental</td>
+                          <td className="text-end fw-bold">{formatPrice(basePrice)}</td>
+                        </tr>
+                        {customCharges > 0 && (
+                          <tr>
+                            <td>Customization Charges</td>
+                            <td className="text-end fw-bold">{formatPrice(customCharges)}</td>
+                          </tr>
+                        )}
+                        <tr>
+                          <td>GST / Taxes ({gstPct}%)</td>
+                          <td className="text-end fw-bold">{formatPrice(gstAmt)}</td>
+                        </tr>
+                        {discAmt > 0 && (
+                          <tr>
+                            <td>Discount ({discPct}%)</td>
+                            <td className="text-end fw-bold text-danger">-{formatPrice(discAmt)}</td>
+                          </tr>
+                        )}
+                        <tr style={{ backgroundColor: 'var(--vv-pink)' }}>
+                          <td><strong>Final Payable Amount</strong></td>
+                          <td className="text-end fw-bold">{formatPrice(finalAmount)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="p-3 rounded-3 vv-surface-sky mb-3 small">
+                    <div className="row g-2 mb-2">
+                      <div className="col-md-6">
+                        <span className="d-block" style={{ color: 'var(--vv-text-muted)' }}>Advance Amount ({advPct}%)</span>
+                        <strong className="fs-6">{formatPrice(advAmt)}</strong>
+                      </div>
+                      <div className="col-md-6">
+                        <span className="d-block" style={{ color: 'var(--vv-text-muted)' }}>Security Deposit</span>
+                        <strong className="fs-6">{formatPrice(secDeposit)}</strong>
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-3 vv-surface-sage d-flex justify-content-between align-items-center">
+                      <strong>Total Payable at Booking Confirmation</strong>
+                      <strong className="fs-5">{formatPrice(totalAtBooking)}</strong>
+                    </div>
+                  </div>
+
+                  {(q.paymentTerms || q.cancellationTerms || q.vendorNotes) && (
+                    <div className="p-3 rounded-3 border mb-3 small" style={{ borderColor: 'var(--vv-border)' }}>
+                      <p className="mb-1"><strong>Payment Terms:</strong> {q.paymentTerms || '30% advance on confirmation.'}</p>
+                      {q.cancellationTerms && <p className="mb-1"><strong>Cancellation Policy:</strong> {q.cancellationTerms}</p>}
+                      {q.vendorNotes && <p className="mb-0"><strong>Vendor Notes:</strong> “{q.vendorNotes}”</p>}
+                    </div>
+                  )}
+
+                  {revisionMode && (
+                    <div className="p-3 rounded-3 vv-surface-pink mb-3">
+                      <label className="form-label small fw-bold">Revision Notes for Vendor *</label>
+                      <textarea
+                        className="form-control form-control-sm mb-2"
+                        rows="3"
+                        placeholder="Specify requested pricing adjustments or ceremony date updates…"
+                        value={revisionNotes}
+                        onChange={(e) => setRevisionNotes(e.target.value)}
+                      />
+                      <div className="d-flex justify-content-end gap-2">
+                        <button type="button" className="vv-btn-outline btn-sm" onClick={() => setRevisionMode(false)}>Cancel</button>
+                        <button
+                          type="button"
+                          className="vv-btn-primary btn-sm"
+                          disabled={!revisionNotes.trim() || working.includes(activeQuotationEnquiry._id)}
+                          onClick={() => handleQuotationAction(activeQuotationEnquiry._id, 'request_revision')}
+                        >
+                          Submit Revision Request
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {!revisionMode && ['sent', 'revision_requested'].includes(q.quotationStatus) && (
+                    <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top" style={{ borderColor: 'var(--vv-border)' }}>
                       <button
                         type="button"
-                        className="btn btn-outline-warning text-dark fw-bold"
-                        onClick={() => setRevisionMode(true)}
-                      >
-                        ✏️ Request Changes / Revision
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-success fw-bold"
+                        className="vv-btn-danger-outline btn-sm"
                         disabled={working.includes(activeQuotationEnquiry._id)}
-                        onClick={() => handleQuotationAction(activeQuotationEnquiry._id, 'accept')}
+                        onClick={() => handleQuotationAction(activeQuotationEnquiry._id, 'reject')}
                       >
-                        ✓ Accept Quotation
+                        Decline Quotation
                       </button>
+                      <div className="d-flex gap-2 flex-wrap">
+                        <button type="button" className="vv-btn-outline btn-sm" onClick={() => setRevisionMode(true)}>
+                          Request Revision
+                        </button>
+                        <button
+                          type="button"
+                          className="vv-btn-primary btn-sm"
+                          disabled={working.includes(activeQuotationEnquiry._id)}
+                          onClick={() => handleQuotationAction(activeQuotationEnquiry._id, 'accept')}
+                        >
+                          ✓ Accept Quotation
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
-    </main>
+    </UserPortalLayout>
   );
 }

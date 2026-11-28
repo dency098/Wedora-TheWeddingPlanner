@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getAdminCatering, moderateCatering } from '../services/cateringService';
+import { openPdfPreview } from '../utils/pdfViewer';
 
 const filters = ['all', 'pending', 'approved', 'rejected', 'disabled'];
 
@@ -104,24 +105,81 @@ export default function AdminCateringPage() {
                   <span className={`moderation-badge ${cater.approvalStatus}`}>{cater.approvalStatus}</span>
                 </div>
                 <p><strong>Vendor:</strong> {cater.vendor?.businessName || cater.vendor?.name || 'Vendor'} ({cater.vendor?.email || 'No vendor email'})</p>
-                <p><strong>Capacity & Price:</strong> {cater.minCapacity}–{cater.maxCapacity} guests · ₹{Number(cater.pricePerPlate).toLocaleString('en-IN')} Per Plate · {cater.isActive ? 'Active' : 'Inactive'}</p>
+                <p><strong>Capacity & Price:</strong> {cater.minCapacity}–{cater.maxCapacity} guests · ₹{Number(cater.pricePerPlate).toLocaleString('en-IN')} Per Plate · {cater.yearsOfExperience || 0}+ Years Exp · {cater.isActive ? 'Active' : 'Inactive'}</p>
+                
+                {/* LEGAL VERIFICATION BADGE */}
+                <div style={{ padding: '10px 14px', background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '8px', margin: '10px 0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                    <div>
+                      <strong style={{ color: '#166534', fontSize: '0.95rem' }}>🛡️ FSSAI Food Safety Verification:</strong>{' '}
+                      <span style={{ fontWeight: 600, color: '#15803d' }}>{cater.fssaiLicense || 'Not provided'}</span>
+                    </div>
+                    {cater.fssaiValidityDate && (
+                      <span style={{ fontSize: '0.85rem', color: '#166534', background: '#dcfce7', padding: '2px 8px', borderRadius: '4px' }}>
+                        Valid Until: <strong>{new Date(cater.fssaiValidityDate).toLocaleDateString('en-IN')}</strong>
+                      </span>
+                    )}
+                  </div>
+                  {cater.kitchenAddress && (
+                    <div style={{ marginTop: '6px', fontSize: '0.85rem', color: '#14532d' }}>
+                      <strong>Kitchen / Office Location:</strong> {cater.kitchenAddress}
+                    </div>
+                  )}
+                </div>
+
+                {/* CATEGORIZED PDF MENUS */}
+                {Array.isArray(cater.pdfMenus) && cater.pdfMenus.length > 0 && (
+                  <div style={{ padding: '10px 14px', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '8px', margin: '10px 0' }}>
+                    <strong style={{ color: '#0369a1', fontSize: '0.9rem', display: 'block', marginBottom: '6px' }}>
+                      📑 Categorized PDF Menus for Verification ({cater.pdfMenus.length}):
+                    </strong>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      {cater.pdfMenus.map((pm, pmIdx) => (
+                        <button
+                          key={pmIdx}
+                          type="button"
+                          onClick={() => openPdfPreview(pm.fileUrl, pm.title || 'menu.pdf')}
+                          style={{
+                            background: '#ffffff',
+                            border: '1px solid #7dd3fc',
+                            padding: '4px 10px',
+                            borderRadius: '6px',
+                            fontSize: '0.85rem',
+                            color: '#0284c7',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          📄 <strong>{pm.category}:</strong> {pm.title} ↗
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {cater.rejectionReason && (
                   <div style={{ marginTop: '8px', padding: '8px 12px', background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: '6px', color: '#991b1b', fontSize: '0.9rem' }}>
                     <strong>Rejection Reason:</strong> {cater.rejectionReason}
                   </div>
                 )}
+
                 <details style={{ marginTop: '10px' }}>
-                  <summary style={{ cursor: 'pointer', fontWeight: 600, color: '#3b82f6' }}>View listing details</summary>
+                  <summary style={{ cursor: 'pointer', fontWeight: 600, color: '#3b82f6' }}>View full listing details & policies</summary>
                   <div style={{ marginTop: '10px', fontSize: '0.9rem', color: '#334155', display: 'grid', gap: '6px' }}>
-                    <p><strong>Contact Person:</strong> {cater.contactPerson || '—'}</p>
+                    <p><strong>Contact Person:</strong> {cater.contactPerson || '—'} · Phone: {cater.contactPhone || '—'} · Email: {cater.contactEmail || '—'}</p>
                     <p><strong>Description:</strong> {cater.description || 'No description'}</p>
                     {cater.cuisines?.length > 0 && <p><strong>Cuisines:</strong> {cater.cuisines.join(', ')}</p>}
                     {cater.foodPreferences?.length > 0 && <p><strong>Food Preferences:</strong> {cater.foodPreferences.join(', ')}</p>}
                     {cater.mealTypes?.length > 0 && <p><strong>Meal Types:</strong> {cater.mealTypes.join(', ')}</p>}
-                    {cater.fssaiLicense && <p><strong>FSSAI License:</strong> {cater.fssaiLicense}</p>}
+                    {cater.cutleryPolicy && <p><strong>Cutlery Policy:</strong> {cater.cutleryPolicy}</p>}
+                    {cater.staffGuidelines && <p><strong>Staff Guidelines:</strong> {cater.staffGuidelines}</p>}
+                    {cater.serviceConditions && <p><strong>Service Conditions:</strong> {cater.serviceConditions}</p>}
                     {cater.packages?.length > 0 && (
                       <div>
-                        <strong>Packages:</strong>
+                        <strong>Fixed Packages:</strong>
                         <ul style={{ margin: '4px 0 0 20px', padding: 0 }}>
                           {cater.packages.map((pkg) => (
                             <li key={pkg.packageName}>
@@ -132,7 +190,25 @@ export default function AdminCateringPage() {
                       </div>
                     )}
                     <div className="venue-facility-tags" style={{ marginTop: '6px' }}>{(cater.staffingOptions || []).map((staff) => <span key={staff}>{staff}</span>)}</div>
-                    {cater.menuPdf && <p style={{ marginTop: '6px' }}><a href={cater.menuPdf} target="_blank" rel="noreferrer">View Menu PDF</a></p>}
+                    {cater.menuPdf && (
+                      <p style={{ marginTop: '6px' }}>
+                        <button
+                          type="button"
+                          onClick={() => openPdfPreview(cater.menuPdf, 'Primary_Menu.pdf')}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#0284c7',
+                            textDecoration: 'underline',
+                            cursor: 'pointer',
+                            padding: 0,
+                            font: 'inherit',
+                          }}
+                        >
+                          📄 View Primary Menu PDF ↗
+                        </button>
+                      </p>
+                    )}
                   </div>
                 </details>
                 <div className="admin-venue-actions" style={{ marginTop: '12px' }}>

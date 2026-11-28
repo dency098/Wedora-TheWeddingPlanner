@@ -1,7 +1,7 @@
 import axios from 'axios';
 import api from './api';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 const handleResponse = (response) => response.data?.data;
 const handleError = (error) => {
@@ -27,3 +27,11 @@ export const updateCateringInquiryStatus = (id, data) => axios.patch(`${API_URL}
 export const requestVendorCateringTasting = (id, tastingDate) => axios.patch(`${API_URL}/catering-inquiries/vendor/${id}/tasting`, { tastingDate }, { withCredentials: true }).then((res) => res.data).catch(handleError);
 
 export const confirmUserCateringTasting = (id) => axios.patch(`${API_URL}/catering-inquiries/user/${id}/tasting`, {}, { withCredentials: true }).then((res) => res.data).catch(handleError);
+
+export const vendorTastingAction = (id, data) => axios.patch(`${API_URL}/catering-inquiries/vendor/${id}/tasting-action`, data, { withCredentials: true }).then((res) => res.data).catch(handleError);
+
+export const userTastingAction = (id, data) => axios.patch(`${API_URL}/catering-inquiries/user/${id}/tasting-action`, data, { withCredentials: true }).then((res) => res.data).catch(handleError);
+
+export const markVendorTastingOk = (id) => axios.patch(`${API_URL}/catering-inquiries/vendor/${id}/tasting-ok`, {}, { withCredentials: true }).then((res) => res.data).catch(handleError);
+
+export const markUserTastingOk = (id) => axios.patch(`${API_URL}/catering-inquiries/user/${id}/tasting-ok`, {}, { withCredentials: true }).then((res) => res.data).catch(handleError);

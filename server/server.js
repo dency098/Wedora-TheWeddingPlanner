@@ -40,9 +40,19 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true }));
+const path = require('node:path');
+const fs = require('node:fs');
+
+const uploadsDir = path.join(__dirname, 'uploads');
+const menusDir = path.join(uploadsDir, 'menus');
+if (!fs.existsSync(menusDir)) {
+  fs.mkdirSync(menusDir, { recursive: true });
+}
+
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use(cookieParser());
+app.use('/uploads', express.static(uploadsDir));
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({ success: true, message: 'Server is running' });
@@ -67,7 +77,7 @@ app.use(errorHandler);
 const startServer = async () => {
   try {
     await connectDB();
-    app.listen(PORT, () => {
+    app.listen(PORT, '0.0.0.0', () => {
       console.log(`Server running on port ${PORT}`);
     });
   } catch (error) {

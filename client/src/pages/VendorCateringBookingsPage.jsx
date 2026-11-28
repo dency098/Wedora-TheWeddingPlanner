@@ -188,33 +188,70 @@ export default function VendorCateringBookingsPage() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', background: '#f8fafc', padding: '14px', borderRadius: '8px', marginTop: '16px', fontSize: '0.9rem' }}>
                 <div><span>Event Type</span><p style={{ margin: 0, fontWeight: 600 }}>{inquiry.eventType}</p></div>
                 <div><span>Event Date</span><p style={{ margin: 0, fontWeight: 600 }}>{dateLabel(inquiry.eventDate)}</p></div>
+                <div><span>Timing Slot</span><p style={{ margin: 0, fontWeight: 600 }}>{inquiry.generalTimingSlot || 'Full Day'}</p></div>
                 <div><span>City / Venue</span><p style={{ margin: 0, fontWeight: 600 }}>{inquiry.city} {inquiry.venueName ? `(${inquiry.venueName})` : ''}</p></div>
                 <div><span>Guest Count</span><p style={{ margin: 0, fontWeight: 600 }}>{inquiry.guestCount || inquiry.totalGuestCount} Guests</p></div>
-                <div><span>Food Preference</span><p style={{ margin: 0, fontWeight: 600, color: '#166534' }}>{inquiry.foodPreference || 'Veg'}</p></div>
-                <div><span>Budget Per Plate</span><p style={{ margin: 0, fontWeight: 600 }}>{inquiry.budgetPerPlate ? formatPrice(inquiry.budgetPerPlate) : 'N/A'}</p></div>
+                <div><span>Food Preference</span><p style={{ margin: 0, fontWeight: 600, color: '#166534' }}>{inquiry.dietaryRequirements || inquiry.foodPreference || 'Veg'}</p></div>
               </div>
+
+              {/* TASTING REQUEST BANNER */}
+              {inquiry.tastingRequest?.requested && (
+                <div style={{ marginTop: '14px', padding: '14px', background: '#ecfdf5', border: '1px solid #6ee7b7', borderRadius: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '1.2rem' }}>🍲</span>
+                      <strong style={{ color: '#065f46' }}>Food Tasting Requested</strong>
+                    </div>
+                    <span style={{
+                      padding: '3px 10px',
+                      borderRadius: '12px',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      background: inquiry.status === 'tasting_ok' ? '#dcfce7' : inquiry.tastingRequest.status === 'accepted' ? '#e0f2fe' : inquiry.tastingRequest.status === 'rescheduled' ? '#fef3c7' : '#fef9c3',
+                      color: inquiry.status === 'tasting_ok' ? '#15803d' : inquiry.tastingRequest.status === 'accepted' ? '#0369a1' : inquiry.tastingRequest.status === 'rescheduled' ? '#b45309' : '#854d0e',
+                      border: '1px solid currentColor'
+                    }}>
+                      {inquiry.status === 'tasting_ok' ? '🎉 Testing OK Confirmed' : `Tasting: ${inquiry.tastingRequest.status?.toUpperCase() || 'REQUESTED'}`}
+                    </span>
+                  </div>
+                  <p style={{ margin: '8px 0 0', fontSize: '0.88rem', color: '#047857' }}>
+                    💬 <em>"We would like to visit for food tasting on <strong>{inquiry.tastingRequest.preferredDate ? dateLabel(inquiry.tastingRequest.preferredDate) : 'Preferred Date'}</strong> at <strong>{inquiry.tastingRequest.preferredTime || 'Agreed Time'}</strong>. Are you available?"</em>
+                  </p>
+                  {inquiry.tastingRequest.visitorCount && (
+                    <small style={{ display: 'block', marginTop: '4px', color: '#065f46' }}>
+                      Expected Visitors: {inquiry.tastingRequest.visitorCount} People
+                    </small>
+                  )}
+                  {inquiry.tastingRequest.status === 'rescheduled' && (
+                    <div style={{ marginTop: '6px', padding: '6px 10px', background: '#fffbeb', borderRadius: '4px', fontSize: '0.85rem', color: '#92400e' }}>
+                      <strong>Rescheduled by Vendor to:</strong> {inquiry.tastingRequest.rescheduleDate ? dateLabel(inquiry.tastingRequest.rescheduleDate) : ''} at {inquiry.tastingRequest.rescheduleTime}
+                      {inquiry.tastingRequest.rescheduleNote && <span> - "{inquiry.tastingRequest.rescheduleNote}"</span>}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* MULTI-DAY SCHEDULE PREVIEW */}
+              {inquiry.multiDaySchedule?.length > 0 && (
+                <div style={{ marginTop: '12px', background: '#f8fafc', padding: '10px 14px', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '0.85rem' }}>
+                  <strong style={{ color: '#475569' }}>Multi-Day & Meal Schedule ({inquiry.multiDaySchedule.length} Day(s)):</strong>
+                  <ul style={{ margin: '6px 0 0', paddingLeft: '20px', color: '#334155' }}>
+                    {inquiry.multiDaySchedule.map((day, idx) => (
+                      <li key={idx} style={{ marginBottom: '4px' }}>
+                        <strong>Day {day.dayNumber || idx + 1}:</strong> {day.generalTimingSlot || 'Full Day'}
+                        {day.meals?.breakfast?.enabled && ' · Breakfast'}
+                        {day.meals?.lunch?.enabled && ' · Lunch'}
+                        {day.meals?.dinner?.enabled && ' · Dinner'}
+                        {day.customSubEvents?.length > 0 && ` (${day.customSubEvents.map(se => se.title).join(', ')})`}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {inquiry.cuisines?.length > 0 && (
                 <p style={{ fontSize: '0.9rem', marginTop: '12px', margin: '12px 0 0', color: '#334155' }}>
                   <strong>Cuisines Requested:</strong> {inquiry.cuisines.join(', ')}
-                </p>
-              )}
-
-              {inquiry.mealTypes?.length > 0 && (
-                <p style={{ fontSize: '0.9rem', marginTop: '4px', margin: '4px 0 0', color: '#334155' }}>
-                  <strong>Meal Types:</strong> {inquiry.mealTypes.join(', ')}
-                </p>
-              )}
-
-              {inquiry.liveCounters?.length > 0 && (
-                <p style={{ fontSize: '0.9rem', marginTop: '4px', margin: '4px 0 0', color: '#334155' }}>
-                  <strong>Live Counters:</strong> {inquiry.liveCounters.join(', ')}
-                </p>
-              )}
-
-              {inquiry.selectedPackage && (
-                <p style={{ fontSize: '0.9rem', marginTop: '4px', margin: '4px 0 0', color: '#334155' }}>
-                  <strong>Selected Package:</strong> {inquiry.selectedPackage}
                 </p>
               )}
 
@@ -224,33 +261,42 @@ export default function VendorCateringBookingsPage() {
                 </blockquote>
               )}
 
-              {/* VENDOR RESPONSE RECORD */}
-              {inquiry.response && (
+              {/* VENDOR RESPONSE / QUOTATION RECORD */}
+              {inquiry.quotation && (
                 <div style={{ marginTop: '16px', padding: '14px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '8px' }}>
-                  <p style={{ margin: 0, fontWeight: 700, color: '#047857' }}>
-                    Response Sent: {inquiry.response.availabilityStatus === 'available' ? 'Available' : 'Unavailable'}
-                  </p>
-                  {inquiry.response.estimatedPrice > 0 && (
-                    <p style={{ margin: '4px 0 0', fontWeight: 600, color: '#065f46' }}>
-                      Estimated Quote: {formatPrice(inquiry.response.estimatedPrice)}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <p style={{ margin: 0, fontWeight: 700, color: '#047857' }}>
+                      Official Quotation Sent: {formatPrice(inquiry.quotation.estimatedTotal)}
                     </p>
-                  )}
-                  {inquiry.response.message && (
-                    <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: '#047857' }}>
-                      "{inquiry.response.message}"
-                    </p>
+                    <span style={{ fontSize: '0.8rem', background: '#d1fae5', color: '#065f46', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
+                      Final Guest Count: {inquiry.quotation.finalizedGuestCount || inquiry.totalGuestCount}
+                    </span>
+                  </div>
+                  {inquiry.quotation.mealCategoryPrices && (
+                    <div style={{ marginTop: '6px', fontSize: '0.85rem', color: '#065f46', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                      {inquiry.quotation.mealCategoryPrices.breakfast > 0 && <span>Breakfast: ₹{inquiry.quotation.mealCategoryPrices.breakfast}/plate</span>}
+                      {inquiry.quotation.mealCategoryPrices.lunch > 0 && <span>Lunch: ₹{inquiry.quotation.mealCategoryPrices.lunch}/plate</span>}
+                      {inquiry.quotation.mealCategoryPrices.dinner > 0 && <span>Dinner: ₹{inquiry.quotation.mealCategoryPrices.dinner}/plate</span>}
+                    </div>
                   )}
                 </div>
               )}
 
-              <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+                <Link
+                  to={`/vendor/catering-bookings/${inquiry._id}`}
+                  className="primary-button"
+                  style={{ background: '#0284c7', borderColor: '#0284c7', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  🍽️ Tasting & Quotation Workflow →
+                </Link>
                 <button
                   type="button"
-                  className="primary-button"
+                  className="secondary-button"
                   disabled={working === inquiry._id}
                   onClick={() => openRespondModal(inquiry)}
                 >
-                  {inquiry.response ? 'Update Quotation' : 'Respond / Send Quotation'}
+                  Quick Availability Note
                 </button>
               </div>
             </article>

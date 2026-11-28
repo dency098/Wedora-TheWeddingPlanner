@@ -12,9 +12,19 @@
 
 .decoration-schedule-event {
   background: #fff;
-  border: 1px solid #eee3dc !important;
+  border: 1px solid #EFE8ED !important;
   border-radius: 12px;
-  box-shadow: 0 4px 14px rgba(54, 38, 34, 0.04);
+  box-shadow: 0 4px 14px rgba(73, 52, 73, 0.04);
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms ease,
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.decoration-schedule-event:hover {
+  transform: translateY(-3px);
+  border-color: #FFCED8 !important;
+  box-shadow: 0 10px 24px rgba(73, 52, 73, 0.07), 0 4px 14px rgba(255, 206, 216, 0.25);
 }
 
 .user-decorator-event-list {
@@ -29,22 +39,43 @@
 .vendor-decorator-event {
   min-width: 0;
   padding: 0.85rem 1rem;
-  border: 1px solid #eadfd8;
+  border: 1px solid #EFE8ED;
   border-radius: 12px;
-  background: #fbf8f5;
-  color: #403735;
+  background: #FFFBFD;
+  color: #343039;
   overflow-wrap: anywhere;
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms ease,
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.user-decorator-event:hover,
+.vendor-decorator-event:hover {
+  transform: translateY(-4px);
+  border-color: #FFCED8;
+  box-shadow: 0 10px 24px rgba(73, 52, 73, 0.07), 0 4px 14px rgba(255, 206, 216, 0.25);
 }
 
 .user-decorator-event > div:first-child,
 .vendor-decorator-event > div:first-child {
-  color: #4b3735;
+  color: #493449;
 }
 
 .vendor-decorator-enquiry-card {
-  border-color: #eadfd8 !important;
+  border-color: #EFE8ED !important;
   border-radius: 16px !important;
-  box-shadow: 0 8px 24px rgba(54, 38, 34, 0.06) !important;
+  box-shadow: 0 8px 24px rgba(73, 52, 73, 0.06) !important;
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms ease,
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.vendor-decorator-enquiry-card:hover {
+  transform: translateY(-5px) !important;
+  border-color: #FFCED8 !important;
+  box-shadow: 0 14px 30px rgba(73, 52, 73, 0.09), 0 6px 20px rgba(255, 206, 216, 0.3) !important;
 }
 
 .vendor-decorator-enquiry-header {

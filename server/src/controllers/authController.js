@@ -20,6 +20,9 @@ const sanitizeUser = (account) => ({
   name: account.name,
   email: account.email,
   role: account.role,
+  phone: account.phone || account.phoneNumber || '',
+  whatsappNumber: account.whatsappNumber || account.phone || account.phoneNumber || '',
+  savedAddress: account.savedAddress || null,
 });
 
 const findAccountByEmail = async (email) => {
@@ -556,6 +559,54 @@ const getMe = async (req, res, next) => {
   }
 };
 
+const updateProfile = async (req, res, next) => {
+  try {
+    const { id, role } = req.user;
+    const { name, phone, whatsappNumber, savedAddress } = req.body;
+    const Model = getAccountModel(role);
+    if (!Model) return res.status(400).json({ success: false, message: 'Invalid role.' });
+    const account = await Model.findById(id);
+    if (!account) return res.status(404).json({ success: false, message: 'Account not found.' });
+
+    if (name) account.name = name.trim();
+    if (phone !== undefined) account.phone = phone.trim();
+    if (whatsappNumber !== undefined) account.whatsappNumber = whatsappNumber.trim();
+
+    if (savedAddress && typeof savedAddress === 'object') {
+      const parts = [savedAddress.street, savedAddress.area, savedAddress.city, savedAddress.pincode].filter(Boolean);
+      account.savedAddress = {
+        street: savedAddress.street || '',
+        area: savedAddress.area || '',
+        city: savedAddress.city || '',
+        pincode: savedAddress.pincode || '',
+        fullAddress: savedAddress.fullAddress || parts.join(', '),
+        coordinates: {
+          lat: savedAddress.coordinates?.lat || null,
+          lng: savedAddress.coordinates?.lng || null,
+        },
+      };
+    } else if (typeof savedAddress === 'string') {
+      account.savedAddress = {
+        street: '',
+        area: '',
+        city: '',
+        pincode: '',
+        fullAddress: savedAddress.trim(),
+        coordinates: { lat: null, lng: null },
+      };
+    }
+
+    await account.save();
+    return res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully.',
+      user: sanitizeUser(account),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   registerUser,
   registerVendor,
@@ -566,5 +617,6 @@ module.exports = {
   login,
   logout,
   getMe,
+  updateProfile,
   findAccountByEmail,
 };

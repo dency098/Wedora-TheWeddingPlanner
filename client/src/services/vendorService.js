@@ -5,6 +5,11 @@ export async function getPublicVendorProfile(id) {
   return response.data.data;
 }
 
+export async function getVendorReviews(vendorId) {
+  const response = await api.get(`/reviews/vendor/${vendorId}`);
+  return response.data.data;
+}
+
 export async function getOwnVendorProfile() {
   const response = await api.get('/vendors/me');
   return response.data.data;

@@ -23,6 +23,8 @@ const dayStart = (date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCM
 const populateBooking = (query, { includeUserEmail = false, includeVendorEmail = false } = {}) =>
   query
     .populate('venue', 'venueName coverImage city state address venueType startingPrice priceType cancellationPolicy')
+    .populate('decorator', 'businessName coverImage city startingPrice pricingType')
+    .populate('catering', 'companyName coverImage city pricePerPlate dietaryType')
     .populate('user', includeUserEmail ? 'name email' : 'name')
     .populate('vendor', includeVendorEmail ? 'name businessName email' : 'name businessName');
 

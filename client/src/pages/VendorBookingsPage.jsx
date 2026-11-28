@@ -187,33 +187,53 @@ export default function VendorBookingsPage() {
   };
 
   // QUOTATION BUILDER HANDLERS
+  // MODULE 3: QUOTATION BUILDER & SMART PRICING HANDLERS
   const openQuotationModal = (enquiry) => {
-    const schedule = enquiry.eventSchedule || [
-      { eventType: enquiry.eventType || 'Wedding', eventDate: enquiry.eventDate, guestCount: enquiry.guestCount || 100 },
-    ];
+    const schedule = enquiry.eventSchedule?.length
+      ? enquiry.eventSchedule
+      : [
+          {
+            dayNumber: 1,
+            eventType: enquiry.eventType || 'Wedding',
+            eventDate: enquiry.eventDate,
+            timeSlot: enquiry.timeSlot || 'Full Day',
+            guestCount: enquiry.guestCount || 100,
+          },
+        ];
 
-    const initialBreakdown = schedule.map((item) => ({
+    const initialBreakdown = schedule.map((item, idx) => ({
+      dayNumber: item.dayNumber || idx + 1,
       eventType: item.eventType || 'Wedding Function',
       eventDate: item.eventDate ? new Date(item.eventDate).toISOString().slice(0, 10) : '',
+      timeSlot: item.timeSlot || 'Full Day',
       guestCount: item.guestCount || 100,
-      charge: item.charge || 25000,
+      charge: item.charge !== undefined ? item.charge : 0,
       notes: item.notes || '',
     }));
 
+    const basePrice = enquiry.quotation?.baseVenuePrice || enquiry.venue?.baseRentalAmount || enquiry.venue?.startingPrice || 500000;
+    const defaultValid = new Date();
+    defaultValid.setDate(defaultValid.getDate() + 14);
+
     setQuotingEnquiry(enquiry);
     setQuoteForm({
-      baseVenuePrice: enquiry.quotation?.baseVenuePrice || enquiry.venue?.startingPrice || 50000,
+      quotationNumber: enquiry.quotation?.quotationNumber || `QTN-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+      quotationDate: enquiry.quotation?.quotationDate
+        ? new Date(enquiry.quotation.quotationDate).toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10),
+      validUntil: enquiry.quotation?.validUntil
+        ? new Date(enquiry.quotation.validUntil).toISOString().slice(0, 10)
+        : defaultValid.toISOString().slice(0, 10),
+      baseVenuePrice: Number(basePrice),
       eventsBreakdown: initialBreakdown,
-      additionalServiceCharges: enquiry.quotation?.additionalServiceCharges || 0,
-      cateringCharges: enquiry.quotation?.cateringCharges || 0,
-      decorationCharges: enquiry.quotation?.decorationCharges || 0,
-      tax: enquiry.quotation?.tax || 0,
-      discount: enquiry.quotation?.discount || 0,
-      advancePercentage: enquiry.quotation?.advancePercentage || 30,
-      validUntil: enquiry.quotation?.validUntil ? new Date(enquiry.quotation.validUntil).toISOString().slice(0, 10) : '',
-      paymentTerms: enquiry.quotation?.paymentTerms || '30% Advance on confirmation, balance 7 days before event.',
+      additionalCustomizationCharges: enquiry.quotation?.additionalCustomizationCharges || enquiry.quotation?.additionalServiceCharges || 0,
+      gstPercentage: enquiry.quotation?.gstPercentage !== undefined ? enquiry.quotation.gstPercentage : (enquiry.venue?.gstApplicable?.percentage ?? 18),
+      advancePercentage: enquiry.quotation?.advancePercentage !== undefined ? enquiry.quotation.advancePercentage : 30,
+      discountPercentage: enquiry.quotation?.discountPercentage || 0,
+      paymentTerms: enquiry.quotation?.paymentTerms || '30% Advance + ₹1,00,000 security surplus deposit due at booking confirmation. Balance payable 7 days prior to event date. Security deposit is 100% refundable within 48 hours post-event inspection.',
+      cancellationTerms: enquiry.quotation?.cancellationTerms || '100% refund of advance if cancelled 60+ days before event. 50% refund between 30-60 days. Non-refundable within 30 days of event date.',
       vendorNotes: enquiry.quotation?.vendorNotes || '',
-      termsAndConditions: enquiry.quotation?.termsAndConditions || 'Standard cancellation and venue rules apply.',
+      termsAndConditions: enquiry.quotation?.termsAndConditions || 'Sound permits allowed up to designated timings. Standard security guidelines apply.',
     });
   };
 
@@ -225,23 +245,40 @@ export default function VendorBookingsPage() {
     setQuoteForm((prev) => ({ ...prev, eventsBreakdown: updated }));
   };
 
-  // Live calculation helper
-  const calculateTotals = () => {
+  // Live calculation helper for Module 3 Smart Pricing
+  const calculateSmartPricing = () => {
     const base = Number(quoteForm.baseVenuePrice || 0);
-    const eventCharges = quoteForm.eventsBreakdown.reduce((sum, item) => sum + Number(item.charge || 0), 0);
-    const addl = Number(quoteForm.additionalServiceCharges || 0);
-    const cat = Number(quoteForm.cateringCharges || 0);
-    const dec = Number(quoteForm.decorationCharges || 0);
-    const tax = Number(quoteForm.tax || 0);
-    const disc = Number(quoteForm.discount || 0);
+    const eventCharges = (quoteForm.eventsBreakdown || []).reduce((sum, item) => sum + Number(item.charge || 0), 0);
+    const additional = Number(quoteForm.additionalCustomizationCharges || 0);
+    const subtotal = base + eventCharges + additional;
+
+    const gstPct = Number(quoteForm.gstPercentage || 18);
+    const gstAmount = Math.round(subtotal * (gstPct / 100));
+    const grandTotal = subtotal + gstAmount;
+
+    const discPct = Number(quoteForm.discountPercentage || 0);
+    const discountAmount = Math.round(grandTotal * (discPct / 100));
+    const finalPayable = Math.max(0, grandTotal - discountAmount);
+
     const advPct = Number(quoteForm.advancePercentage || 30);
+    const advanceAmount = Math.round(finalPayable * (advPct / 100));
 
-    const subtotal = base + eventCharges + addl + cat + dec + tax;
-    const total = Math.max(0, subtotal - disc);
-    const advance = Math.round(total * (advPct / 100));
-    const remaining = total - advance;
+    // Automated Security Deposit Rule: Base Venue Price + ₹1,00,000 extra security surplus
+    const securityDeposit = base + 100000;
+    const totalPayableAtBooking = advanceAmount + securityDeposit;
+    const remainingBalance = Math.max(0, finalPayable - advanceAmount);
 
-    return { subtotal, total, advance, remaining, eventCharges };
+    return {
+      subtotal,
+      gstAmount,
+      grandTotal,
+      discountAmount,
+      finalPayable,
+      advanceAmount,
+      securityDeposit,
+      totalPayableAtBooking,
+      remainingBalance,
+    };
   };
 
   const handleSendQuotationSubmit = async (e) => {
@@ -253,11 +290,31 @@ export default function VendorBookingsPage() {
     setNotice('');
 
     try {
+      const computed = calculateSmartPricing();
       await sendVenueQuotation(quotingEnquiry._id, {
-        ...quoteForm,
+        customQuotationNumber: quoteForm.quotationNumber,
+        quotationNumber: quoteForm.quotationNumber,
+        baseVenuePrice: Number(quoteForm.baseVenuePrice),
+        eventsBreakdown: quoteForm.eventsBreakdown,
+        additionalCustomizationCharges: Number(quoteForm.additionalCustomizationCharges),
+        additionalServiceCharges: Number(quoteForm.additionalCustomizationCharges),
+        gstPercentage: Number(quoteForm.gstPercentage),
+        tax: computed.gstAmount,
+        advancePercentage: Number(quoteForm.advancePercentage),
+        discountPercentage: Number(quoteForm.discountPercentage),
+        discount: computed.discountAmount,
+        securityDeposit: computed.securityDeposit,
+        totalPayableAtBooking: computed.totalPayableAtBooking,
+        grandTotalAmount: computed.grandTotal,
+        finalPayableAmount: computed.finalPayable,
+        validUntil: quoteForm.validUntil,
+        paymentTerms: quoteForm.paymentTerms,
+        cancellationTerms: quoteForm.cancellationTerms,
+        vendorNotes: quoteForm.vendorNotes,
+        termsAndConditions: quoteForm.termsAndConditions,
         revise: Boolean(quotingEnquiry.quotation),
       });
-      setNotice('✓ Formal itemized quotation sent to customer successfully.');
+      setNotice('✓ Formal itemized quotation with automated deposit calculation sent successfully.');
       setQuotingEnquiry(null);
       await refresh();
     } catch (apiError) {
@@ -266,8 +323,6 @@ export default function VendorBookingsPage() {
       setWorking('');
     }
   };
-
-  const computed = calculateTotals();
 
   return (
     <main className="venue-management-page vendor-bookings-page container py-4">
@@ -695,160 +750,259 @@ export default function VendorBookingsPage() {
         </div>
       )}
 
-      {/* COMPREHENSIVE MULTI-EVENT QUOTATION BUILDER MODAL */}
-      {quotingEnquiry && (
-        <div className="modal-overlay position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50 d-flex align-items-center justify-content-center overflow-auto py-4" style={{ zIndex: 1060 }}>
-          <div className="card vendor-bookings-modal shadow-lg border-0 rounded-3 p-4 my-auto" style={{ maxWidth: '780px', width: '95%' }}>
-            <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-              <div>
-                <h3 className="h5 fw-bold text-dark mb-0">📋 Create / Edit Itemized Quotation</h3>
-                <p className="text-muted small mb-0">Customer: <strong>{quotingEnquiry.userName}</strong> ({quotingEnquiry.userEmail})</p>
-              </div>
-              <button type="button" className="btn-close" onClick={() => setQuotingEnquiry(null)}></button>
-            </div>
-
-            <form onSubmit={handleSendQuotationSubmit}>
-              {/* SECTION 1: BASE VENUE PRICE */}
-              <div className="mb-3">
-                <label className="form-label small fw-bold text-secondary mb-1">Base Venue Rental Charge (₹) *</label>
-                <input
-                  type="number"
-                  className="form-control"
-                  min="0"
-                  value={quoteForm.baseVenuePrice}
-                  onChange={(e) => setQuoteForm((prev) => ({ ...prev, baseVenuePrice: Number(e.target.value) }))}
-                  required
-                />
+      {/* MODULE 3: VENDOR SIDE - QUOTATION & SMART PRICING MODAL */}
+      {quotingEnquiry && (() => {
+        const smart = calculateSmartPricing();
+        return (
+          <div className="modal-overlay position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-75 d-flex align-items-center justify-content-center overflow-auto py-4" style={{ zIndex: 1060 }}>
+            <div className="card vendor-bookings-modal shadow-lg border-0 rounded-4 p-4 my-auto" style={{ maxWidth: '820px', width: '95%' }}>
+              <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                <div>
+                  <span className="badge bg-primary-subtle text-primary border border-primary px-2 py-1 mb-1">
+                    MODULE 3: QUOTATION & SMART PRICING
+                  </span>
+                  <h3 className="h5 fw-bold text-dark mb-0">Custom Price Quotation Builder</h3>
+                  <small className="text-muted">Inquiry by: <strong>{quotingEnquiry.userName}</strong> ({quotingEnquiry.userEmail})</small>
+                </div>
+                <button type="button" className="btn-close" onClick={() => setQuotingEnquiry(null)}></button>
               </div>
 
-              {/* SECTION 2: PER-EVENT BREAKDOWN CHARGES */}
-              <div className="p-3 bg-light rounded border mb-3">
-                <h4 className="h6 fw-bold text-dark mb-2">Per-Event Function Charges</h4>
-                {quoteForm.eventsBreakdown.map((item, idx) => (
-                  <div key={idx} className="row g-2 align-items-center mb-2 pb-2 border-bottom">
-                    <div className="col-12 col-md-5">
-                      <small className="d-block fw-bold text-primary">{item.eventType}</small>
-                      <small className="text-muted">{dateLabel(item.eventDate)} ({item.guestCount} guests)</small>
+              <form onSubmit={handleSendQuotationSubmit}>
+                {/* SECTION 1: QUOTATION METADATA */}
+                <div className="p-3 bg-light rounded-3 border mb-3">
+                  <div className="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
+                    <span className="badge bg-secondary">Section 1</span>
+                    <h4 className="h6 fw-bold mb-0 text-dark">Quotation Metadata</h4>
+                  </div>
+                  <div className="row g-2">
+                    <div className="col-12 col-md-4">
+                      <label className="form-label small fw-semibold">Quotation ID / Number</label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm bg-white"
+                        value={quoteForm.quotationNumber}
+                        readOnly
+                      />
                     </div>
-                    <div className="col-12 col-md-7">
+                    <div className="col-12 col-md-4">
+                      <label className="form-label small fw-semibold">Quotation Date</label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm bg-white"
+                        value={quoteForm.quotationDate}
+                        readOnly
+                      />
+                    </div>
+                    <div className="col-12 col-md-4">
+                      <label className="form-label small fw-semibold">Valid Until (Expiry Date) *</label>
+                      <input
+                        type="date"
+                        className="form-control form-control-sm"
+                        min={dateInputValue(new Date())}
+                        value={quoteForm.validUntil}
+                        onChange={(e) => setQuoteForm((prev) => ({ ...prev, validUntil: e.target.value }))}
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 2: PRICING BREAKDOWN */}
+                <div className="p-3 bg-light rounded-3 border mb-3">
+                  <div className="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
+                    <span className="badge bg-secondary">Section 2</span>
+                    <h4 className="h6 fw-bold mb-0 text-dark">Pricing Breakdown</h4>
+                  </div>
+
+                  {/* Selected Event Date(s) Auto-filled */}
+                  <div className="mb-3">
+                    <label className="form-label small fw-semibold text-secondary mb-1">
+                      Selected Event Date(s) (Auto-filled from user inquiry):
+                    </label>
+                    <div className="d-flex flex-wrap gap-2">
+                      {quoteForm.eventsBreakdown.map((item, idx) => (
+                        <div key={idx} className="p-2 bg-white rounded border small d-flex flex-column" style={{ minWidth: '180px' }}>
+                          <strong className="text-primary">{item.dayNumber ? `Day ${item.dayNumber}: ` : ''}{item.eventType}</strong>
+                          <span className="text-muted">📅 {dateLabel(item.eventDate)} ({item.timeSlot || 'Full Day'})</span>
+                          <span className="text-muted">👥 {item.guestCount} guests</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="row g-3">
+                    <div className="col-12 col-md-6">
+                      <label className="form-label small fw-semibold">Base Venue Rental (Price INR) *</label>
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        min="0"
+                        value={quoteForm.baseVenuePrice}
+                        onChange={(e) => setQuoteForm((prev) => ({ ...prev, baseVenuePrice: Number(e.target.value) }))}
+                        required
+                      />
+                      <small className="text-muted extra-small">Auto-filled from Venue Master</small>
+                    </div>
+
+                    <div className="col-12 col-md-6">
+                      <label className="form-label small fw-semibold">Additional Customization Charges (INR)</label>
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        min="0"
+                        placeholder="e.g. Extra lighting, generator setup"
+                        value={quoteForm.additionalCustomizationCharges}
+                        onChange={(e) => setQuoteForm((prev) => ({ ...prev, additionalCustomizationCharges: Number(e.target.value) }))}
+                      />
+                    </div>
+
+                    <div className="col-12 col-md-6">
+                      <label className="form-label small fw-semibold">GST / Taxes (%)</label>
+                      <select
+                        className="form-select form-select-sm"
+                        value={quoteForm.gstPercentage}
+                        onChange={(e) => setQuoteForm((prev) => ({ ...prev, gstPercentage: Number(e.target.value) }))}
+                      >
+                        <option value="0">0% (Exempt)</option>
+                        <option value="5">5% GST</option>
+                        <option value="12">12% GST</option>
+                        <option value="18">18% GST (Standard)</option>
+                        <option value="28">28% GST (Luxury)</option>
+                      </select>
+                      <small className="text-muted extra-small">Calculated GST: {formatPrice(smart.gstAmount)}</small>
+                    </div>
+
+                    <div className="col-12 col-md-6">
+                      <label className="form-label small fw-semibold text-primary">Grand Total Amount (INR)</label>
+                      <div className="form-control form-control-sm bg-white fw-bold text-primary">
+                        {formatPrice(smart.grandTotal)}
+                      </div>
+                      <small className="text-muted extra-small">Auto-calculated sum (Base + Customization + GST)</small>
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 3: ADVANCE PAYMENT & SECURITY DEPOSIT LOGIC (AUTOMATED RULE) */}
+                <div className="p-3 bg-light rounded-3 border mb-3">
+                  <div className="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
+                    <span className="badge bg-secondary">Section 3</span>
+                    <h4 className="h6 fw-bold mb-0 text-dark">Advance Payment & Security Deposit Logic (Automated Rule)</h4>
+                  </div>
+
+                  <div className="row g-3">
+                    <div className="col-12 col-md-6">
+                      <label className="form-label small fw-semibold">Advance Booking Amount (%)</label>
                       <div className="input-group input-group-sm">
-                        <span className="input-group-text">₹ Charge</span>
                         <input
                           type="number"
                           className="form-control"
                           min="0"
-                          value={item.charge}
-                          onChange={(e) => handleBreakdownChange(idx, 'charge', Number(e.target.value))}
+                          max="100"
+                          value={quoteForm.advancePercentage}
+                          onChange={(e) => setQuoteForm((prev) => ({ ...prev, advancePercentage: Number(e.target.value) }))}
                         />
+                        <span className="input-group-text">%</span>
+                      </div>
+                      <small className="text-muted extra-small">
+                        Advance Amount: <strong>{formatPrice(smart.advanceAmount)}</strong>
+                      </small>
+                    </div>
+
+                    <div className="col-12 col-md-6">
+                      <label className="form-label small fw-semibold">Security / Damage Deposit (Automated Rule)</label>
+                      <div className="form-control form-control-sm bg-white fw-bold text-danger">
+                        {formatPrice(smart.securityDeposit)}
+                      </div>
+                      <div className="alert alert-info py-1 px-2 mt-1 mb-0 extra-small" style={{ fontSize: '0.75rem' }}>
+                        💡 <strong>Automated Rule:</strong> Base Venue Price ({formatPrice(quoteForm.baseVenuePrice)}) + ₹1,00,000 extra security surplus = <strong>{formatPrice(smart.securityDeposit)}</strong>
+                      </div>
+                    </div>
+
+                    <div className="col-12">
+                      <div className="p-3 rounded-3 border border-success bg-success-subtle d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                          <strong className="text-success-emphasis d-block">Total Payable at Booking Time (Auto-calculated):</strong>
+                          <small className="text-success-emphasis">Advance Payment ({formatPrice(smart.advanceAmount)}) + Security Deposit ({formatPrice(smart.securityDeposit)})</small>
+                        </div>
+                        <div className="fs-4 fw-bold text-success">
+                          {formatPrice(smart.totalPayableAtBooking)}
+                        </div>
                       </div>
                     </div>
                   </div>
-                ))}
-              </div>
+                </div>
 
-              {/* SECTION 3: ADDITIONAL CHARGES, TAX & DISCOUNT */}
-              <div className="row g-3 mb-3">
-                <div className="col-6 col-md-3">
-                  <label className="form-label small fw-bold">Additional Charges (₹)</label>
-                  <input
-                    type="number"
-                    className="form-control form-control-sm"
-                    min="0"
-                    value={quoteForm.additionalServiceCharges}
-                    onChange={(e) => setQuoteForm((prev) => ({ ...prev, additionalServiceCharges: Number(e.target.value) }))}
-                  />
-                </div>
-                <div className="col-6 col-md-3">
-                  <label className="form-label small fw-bold">Tax (₹)</label>
-                  <input
-                    type="number"
-                    className="form-control form-control-sm"
-                    min="0"
-                    value={quoteForm.tax}
-                    onChange={(e) => setQuoteForm((prev) => ({ ...prev, tax: Number(e.target.value) }))}
-                  />
-                </div>
-                <div className="col-6 col-md-3">
-                  <label className="form-label small fw-bold">Discount (₹)</label>
-                  <input
-                    type="number"
-                    className="form-control form-control-sm"
-                    min="0"
-                    value={quoteForm.discount}
-                    onChange={(e) => setQuoteForm((prev) => ({ ...prev, discount: Number(e.target.value) }))}
-                  />
-                </div>
-                <div className="col-6 col-md-3">
-                  <label className="form-label small fw-bold">Advance %</label>
-                  <input
-                    type="number"
-                    className="form-control form-control-sm"
-                    min="0"
-                    max="100"
-                    value={quoteForm.advancePercentage}
-                    onChange={(e) => setQuoteForm((prev) => ({ ...prev, advancePercentage: Number(e.target.value) }))}
-                  />
-                </div>
-              </div>
+                {/* SECTION 4: DISCOUNTS & TERMS */}
+                <div className="p-3 bg-light rounded-3 border mb-3">
+                  <div className="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
+                    <span className="badge bg-secondary">Section 4</span>
+                    <h4 className="h6 fw-bold mb-0 text-dark">Discounts & Terms</h4>
+                  </div>
 
-              {/* SECTION 4: COMPUTED SUMMARY PREVIEW */}
-              <div className="p-3 bg-primary-subtle border border-primary rounded mb-3 small">
-                <h4 className="h6 fw-bold text-primary mb-2">💰 Quotation Summary Calculation</h4>
-                <div className="row g-2">
-                  <div className="col-6 col-md-3">Subtotal: <strong>{formatPrice(computed.subtotal)}</strong></div>
-                  <div className="col-6 col-md-3">Discount: <strong className="text-danger">-{formatPrice(quoteForm.discount)}</strong></div>
-                  <div className="col-6 col-md-3">Total Estimate: <strong className="text-primary fs-6">{formatPrice(computed.total)}</strong></div>
-                  <div className="col-6 col-md-3">Advance ({quoteForm.advancePercentage}%): <strong className="text-success">{formatPrice(computed.advance)}</strong></div>
-                  <div className="col-12">Remaining Balance: <strong>{formatPrice(computed.remaining)}</strong></div>
+                  <div className="row g-3 mb-3">
+                    <div className="col-12 col-md-6">
+                      <label className="form-label small fw-semibold">Special Discount Applied (%)</label>
+                      <div className="input-group input-group-sm">
+                        <input
+                          type="number"
+                          className="form-control"
+                          min="0"
+                          max="100"
+                          value={quoteForm.discountPercentage}
+                          onChange={(e) => setQuoteForm((prev) => ({ ...prev, discountPercentage: Number(e.target.value) }))}
+                        />
+                        <span className="input-group-text">%</span>
+                      </div>
+                      <small className="text-muted extra-small">
+                        Discount Amount: <span className="text-danger">-{formatPrice(smart.discountAmount)}</span>
+                      </small>
+                    </div>
+
+                    <div className="col-12 col-md-6">
+                      <label className="form-label small fw-semibold">Final Payable Amount After Discount</label>
+                      <div className="form-control form-control-sm bg-white fw-bold text-success">
+                        {formatPrice(smart.finalPayable)}
+                      </div>
+                      <small className="text-muted extra-small">
+                        Grand Total minus seasonal / early-bird discount
+                      </small>
+                    </div>
+                  </div>
+
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Payment & Cancellation Terms</label>
+                    <textarea
+                      className="form-control form-control-sm"
+                      rows="3"
+                      value={quoteForm.paymentTerms}
+                      onChange={(e) => setQuoteForm((prev) => ({ ...prev, paymentTerms: e.target.value }))}
+                      placeholder="Pre-filled with refund rules and payment milestones..."
+                    />
+                  </div>
+
+                  <div>
+                    <label className="form-label small fw-semibold">Cancellation Policy & Rules</label>
+                    <textarea
+                      className="form-control form-control-sm"
+                      rows="2"
+                      value={quoteForm.cancellationTerms}
+                      onChange={(e) => setQuoteForm((prev) => ({ ...prev, cancellationTerms: e.target.value }))}
+                      placeholder="Pre-filled cancellation and refund rules..."
+                    />
+                  </div>
                 </div>
-              </div>
 
-              {/* SECTION 5: TERMS & NOTES */}
-              <div className="mb-3">
-                <label className="form-label small fw-bold">Payment Terms & Validity</label>
-                <input
-                  type="text"
-                  className="form-control form-control-sm mb-2"
-                  placeholder="Payment terms..."
-                  value={quoteForm.paymentTerms}
-                  onChange={(e) => setQuoteForm((prev) => ({ ...prev, paymentTerms: e.target.value }))}
-                />
-                <label className="form-label small fw-bold" htmlFor={`quote-valid-until-${quotingEnquiry._id}`}>Quotation valid until</label>
-                <input
-                  id={`quote-valid-until-${quotingEnquiry._id}`}
-                  type="date"
-                  min={dateInputValue(new Date())}
-                  className="form-control form-control-sm mb-2"
-                  value={quoteForm.validUntil}
-                  onChange={(e) => setQuoteForm((prev) => ({ ...prev, validUntil: e.target.value }))}
-                />
-                <label className="form-label small fw-bold">Vendor Notes & Inclusions</label>
-                <textarea
-                  className="form-control form-control-sm"
-                  rows="2"
-                  placeholder="Inclusions, parking, DJ timing restrictions, electricity backup details..."
-                  value={quoteForm.vendorNotes}
-                  onChange={(e) => setQuoteForm((prev) => ({ ...prev, vendorNotes: e.target.value }))}
-                />
-                <label className="form-label small fw-bold mt-2">Terms & Conditions</label>
-                <textarea
-                  className="form-control form-control-sm"
-                  rows="2"
-                  value={quoteForm.termsAndConditions}
-                  onChange={(e) => setQuoteForm((prev) => ({ ...prev, termsAndConditions: e.target.value }))}
-                />
-              </div>
-
-              <div className="d-flex justify-content-end gap-2 pt-2 border-top">
-                <button type="button" className="btn btn-secondary" onClick={() => setQuotingEnquiry(null)}>Cancel</button>
-                <button type="submit" className="btn btn-success fw-bold" disabled={working === `quote-${quotingEnquiry._id}`}>
-                  {working === `quote-${quotingEnquiry._id}` ? 'Sending Quotation…' : '✉️ Send Formal Quotation'}
-                </button>
-              </div>
-            </form>
+                <div className="d-flex justify-content-end gap-2 pt-2 border-top">
+                  <button type="button" className="btn btn-secondary" onClick={() => setQuotingEnquiry(null)}>Cancel</button>
+                  <button type="submit" className="btn btn-success fw-bold" disabled={working === `quote-${quotingEnquiry._id}`}>
+                    {working === `quote-${quotingEnquiry._id}` ? 'Sending Quotation…' : '✉️ Send Formal Smart Quotation'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </main>
   );
 }

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { createDecoratorEnquiry } from '../services/decoratorEnquiryService';
-import '../styles/DecoratorEnquiries.css';
 
 const DECORATION_OPTIONS = [
   'Mandap',
@@ -43,19 +42,21 @@ export default function DecoratorEnquiryModal({ decorator, onClose }) {
   const [isSuccess, setIsSuccess] = useState(false);
 
   const [form, setForm] = useState({
-    eventSchedule: [{
-      eventType: 'Wedding',
-      eventDate: '',
-      guestCount: '200',
-      startTime: '',
-      endTime: '',
-      notes: '',
-    }],
+    eventSchedule: [
+      {
+        eventType: 'Wedding',
+        eventDate: '',
+        guestCount: '200',
+        startTime: '',
+        endTime: '',
+        notes: '',
+      },
+    ],
     city: decorator.city || '',
     venueName: '',
     venueType: 'Banquet Hall',
     decorationsRequired: ['Mandap', 'Stage', 'Floral Decoration'],
-    style: 'Luxury',
+    style: 'Pastel',
     budget: '₹50,000 – ₹1,00,000',
     customBudget: '',
     message: '',
@@ -64,9 +65,9 @@ export default function DecoratorEnquiryModal({ decorator, onClose }) {
   const updateEvent = (index, field, value) => {
     setForm((previous) => ({
       ...previous,
-      eventSchedule: previous.eventSchedule.map((event, eventIndex) => (
+      eventSchedule: previous.eventSchedule.map((event, eventIndex) =>
         eventIndex === index ? { ...event, [field]: value } : event
-      )),
+      ),
     }));
   };
 
@@ -164,25 +165,18 @@ export default function DecoratorEnquiryModal({ decorator, onClose }) {
 
   if (isSuccess) {
     return (
-      <div className="modal-overlay" style={overlayStyle}>
-        <div className="modal-content decoration-enquiry-modal" style={{ ...modalStyle, textAlign: 'center', padding: '40px 30px' }}>
-          <div style={{ fontSize: '3.5rem', color: '#10b981', marginBottom: '15px' }}>✓</div>
-          <h2 style={{ fontSize: '1.6rem', color: '#0f172a', margin: '0 0 10px' }}>Enquiry Sent</h2>
-          <p style={{ color: '#475569', fontSize: '1rem', marginBottom: '25px', lineHeight: '1.5' }}>
-            Your decoration requirement has been sent to <strong>{decorator.businessName}</strong>.<br />
-            The vendor can review your requirements and respond to you.
+      <div className="vv-modal-backdrop">
+        <div className="vv-modal-dialog p-4 p-md-5 text-center" style={{ maxWidth: '500px' }}>
+          <div className="fs-1 mb-2" style={{ color: 'var(--vv-sage-deep)' }}>✓</div>
+          <h2 className="h4 fw-bold mb-2">Decoration Enquiry Sent</h2>
+          <p className="small mb-4" style={{ color: 'var(--vv-text-muted)' }}>
+            Your decoration requirement has been sent to <strong>{decorator.businessName}</strong>.
           </p>
-          <div style={{ display: 'flex', gap: '15px', justifyContent: 'center' }}>
-            <button
-              type="button"
-              className="primary-button"
-              onClick={() => navigate('/user/decorator-enquiries')}
-            >
+          <div className="d-flex gap-2 justify-content-center flex-wrap">
+            <button type="button" className="vv-btn-primary btn-sm" onClick={() => navigate('/user/enquiries')}>
               View My Enquiries
             </button>
-            <button type="button" className="secondary-button" onClick={onClose}>
-              Close
-            </button>
+            <button type="button" className="vv-btn-outline btn-sm" onClick={onClose}>Close</button>
           </div>
         </div>
       </div>
@@ -190,282 +184,196 @@ export default function DecoratorEnquiryModal({ decorator, onClose }) {
   }
 
   return (
-    <div className="modal-overlay" style={overlayStyle}>
-      <div className="modal-content decoration-enquiry-modal" style={modalStyle}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '15px', marginBottom: '20px' }}>
+    <div className="vv-modal-backdrop">
+      <div className="vv-modal-dialog" style={{ maxWidth: '780px' }}>
+        <div className="d-flex justify-content-between align-items-center p-3 px-4 border-bottom vv-surface-soft-pink" style={{ borderColor: 'var(--vv-border)' }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: '1.3rem', color: '#0f172a' }}>Send Decoration Enquiry</h2>
-            <small style={{ color: '#64748b' }}>To {decorator.businessName} ({decorator.city})</small>
+            <span className="vv-kicker">Step {step} of 4</span>
+            <h2 className="h5 fw-bold mt-1 mb-0">Send Decoration Enquiry</h2>
+            <small style={{ color: 'var(--vv-text-muted)' }}>To {decorator.businessName} ({decorator.city})</small>
           </div>
-          <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: '#64748b' }}>×</button>
+          <button type="button" className="btn-close" onClick={onClose} aria-label="Close" />
         </div>
 
-        {error && <div className="venue-alert error" style={{ marginBottom: '15px' }}>{error}</div>}
+        <div className="p-3 p-md-4 overflow-auto" style={{ flex: 1 }}>
+          {error && <div className="alert alert-danger py-2 small mb-3">{error}</div>}
 
-        <form onSubmit={handleSubmit}>
-          {/* STEP 1: EVENT DETAILS */}
-          {step === 1 && (
-            <div>
-              <h3 style={stepHeadingStyle}>Step 1 — Event Details</h3>
-              <div className="venue-form-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-                <label>
-                  City *
-                  <input
-                    value={form.city}
-                    onChange={(e) => setForm({ ...form, city: e.target.value })}
-                    required
-                  />
-                </label>
-
-                <label>
-                  Venue Type
-                  <select value={form.venueType} onChange={(e) => setForm({ ...form, venueType: e.target.value })}>
-                    <option value="Banquet Hall">Banquet Hall</option>
-                    <option value="Hotel">Hotel</option>
-                    <option value="Resort">Resort</option>
-                    <option value="Farmhouse">Farmhouse</option>
-                    <option value="Lawn">Lawn</option>
-                    <option value="Home">Home</option>
-                    <option value="Outdoor">Outdoor</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </label>
-
-                <label className="form-full">
-                  Venue Name / Location
-                  <input
-                    placeholder="e.g. Royal Palace Banquet, Vesu"
-                    value={form.venueName}
-                    onChange={(e) => setForm({ ...form, venueName: e.target.value })}
-                  />
-                </label>
-              </div>
-
-              <section className="decoration-schedule-editor mt-3" aria-label="Decoration event schedule">
-                <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                  <div>
-                    <h4 className="h6 fw-bold mb-1">Event dates</h4>
-                    <p className="small text-muted mb-0">Add a separate date and guest count for each wedding function.</p>
+          <form onSubmit={handleSubmit}>
+            {step === 1 && (
+              <div>
+                <h3 className="h6 fw-bold mb-3">Step 1 — Event Details</h3>
+                <div className="row g-2 mb-3">
+                  <div className="col-md-6">
+                    <label className="form-label small fw-semibold">City *</label>
+                    <input className="form-control form-control-sm" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} required />
                   </div>
-                  <button type="button" className="btn btn-sm btn-outline-primary" disabled={form.eventSchedule.length >= 20} onClick={addEvent}>
-                    + Add event
+                  <div className="col-md-6">
+                    <label className="form-label small fw-semibold">Venue Type</label>
+                    <select className="form-select form-select-sm" value={form.venueType} onChange={(e) => setForm({ ...form, venueType: e.target.value })}>
+                      {['Banquet Hall', 'Hotel', 'Resort', 'Farmhouse', 'Lawn', 'Home', 'Outdoor', 'Other'].map((vt) => (
+                        <option key={vt} value={vt}>{vt}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-12">
+                    <label className="form-label small fw-semibold">Venue Name / Location</label>
+                    <input className="form-control form-control-sm" placeholder="e.g. Royal Palace Banquet" value={form.venueName} onChange={(e) => setForm({ ...form, venueName: e.target.value })} />
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-3 vv-surface-soft-pink">
+                  <div className="d-flex justify-content-between align-items-center mb-2">
+                    <strong className="small">Ceremony Dates</strong>
+                    <button type="button" className="vv-btn-outline btn-sm py-0 px-2" disabled={form.eventSchedule.length >= 20} onClick={addEvent}>
+                      + Add Function
+                    </button>
+                  </div>
+                  {form.eventSchedule.map((event, index) => (
+                    <div key={index} className="p-2 bg-white rounded-3 border mb-2" style={{ borderColor: 'var(--vv-border)' }}>
+                      <div className="d-flex justify-content-between align-items-center mb-1">
+                        <strong className="small">Function {index + 1}</strong>
+                        {form.eventSchedule.length > 1 && (
+                          <button type="button" className="btn btn-sm btn-link text-danger p-0" onClick={() => removeEvent(index)}>Remove</button>
+                        )}
+                      </div>
+                      <div className="row g-2">
+                        <div className="col-md-4">
+                          <select className="form-select form-select-sm" value={event.eventType} onChange={(e) => updateEvent(index, 'eventType', e.target.value)} required>
+                            {['Wedding', 'Reception', 'Engagement', 'Mehendi', 'Haldi', 'Sangeet', 'Cocktail', 'Other'].map((t) => (
+                              <option key={t} value={t}>{t}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="col-md-4">
+                          <input className="form-control form-control-sm" type="date" min={todayInputValue()} value={event.eventDate} onChange={(e) => updateEvent(index, 'eventDate', e.target.value)} required />
+                        </div>
+                        <div className="col-md-4">
+                          <input className="form-control form-control-sm" type="number" min="1" value={event.guestCount} onChange={(e) => updateEvent(index, 'guestCount', e.target.value)} required />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="d-flex justify-content-between mt-3 pt-3 border-top" style={{ borderColor: 'var(--vv-border)' }}>
+                  <button type="button" className="vv-btn-outline btn-sm" onClick={onClose}>Cancel</button>
+                  <button
+                    type="button"
+                    className="vv-btn-primary btn-sm"
+                    onClick={() => {
+                      if (!form.city.trim()) {
+                        setError('Please enter the event city.');
+                        return;
+                      }
+                      const today = todayInputValue();
+                      if (
+                        form.eventSchedule.some(
+                          (event) =>
+                            !event.eventDate ||
+                            event.eventDate < today ||
+                            !Number.isInteger(Number(event.guestCount)) ||
+                            Number(event.guestCount) < 1
+                        )
+                      ) {
+                        setError('Add a valid future date and guest count for every function.');
+                        return;
+                      }
+                      setError('');
+                      setStep(2);
+                    }}
+                  >
+                    Next: Decor Items →
                   </button>
                 </div>
-                {form.eventSchedule.map((event, index) => (
-                  <div className="decoration-schedule-event card border-0 p-3 mb-2" key={index}>
-                    <div className="d-flex justify-content-between align-items-center mb-2">
-                      <strong className="small">Function {index + 1}</strong>
-                      {form.eventSchedule.length > 1 && (
-                        <button type="button" className="btn btn-sm btn-link text-danger p-0" onClick={() => removeEvent(index)}>
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                    <div className="row g-2">
-                      <div className="col-12 col-md-4">
-                        <label className="form-label small fw-semibold">Event type *</label>
-                        <select className="form-select form-select-sm" value={event.eventType} onChange={(e) => updateEvent(index, 'eventType', e.target.value)} required>
-                          <option value="Wedding">Wedding</option>
-                          <option value="Reception">Reception</option>
-                          <option value="Engagement">Engagement</option>
-                          <option value="Mehendi">Mehendi</option>
-                          <option value="Haldi">Haldi</option>
-                          <option value="Sangeet">Sangeet</option>
-                          <option value="Cocktail">Cocktail</option>
-                          <option value="Other">Other</option>
-                        </select>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div>
+                <h3 className="h6 fw-bold mb-3">Step 2 — Decoration Requirements</h3>
+                <div className="row g-2">
+                  {DECORATION_OPTIONS.map((item) => {
+                    const checked = form.decorationsRequired.includes(item);
+                    return (
+                      <div className="col-6 col-md-4" key={item}>
+                        <label
+                          className={`d-flex align-items-center gap-2 p-2 rounded-3 border small ${checked ? 'vv-surface-pink' : 'bg-white'}`}
+                          style={{ cursor: 'pointer', borderColor: 'var(--vv-border)' }}
+                        >
+                          <input type="checkbox" className="form-check-input mt-0" checked={checked} onChange={() => toggleDecor(item)} />
+                          <span>{item}</span>
+                        </label>
                       </div>
-                      <div className="col-12 col-md-4">
-                        <label className="form-label small fw-semibold">Event date *</label>
-                        <input className="form-control form-control-sm" type="date" min={todayInputValue()} value={event.eventDate} onChange={(e) => updateEvent(index, 'eventDate', e.target.value)} required />
-                      </div>
-                      <div className="col-12 col-md-4">
-                        <label className="form-label small fw-semibold">Guests *</label>
-                        <input className="form-control form-control-sm" type="number" min="1" step="1" value={event.guestCount} onChange={(e) => updateEvent(index, 'guestCount', e.target.value)} required />
-                      </div>
-                      <div className="col-6 col-md-3">
-                        <label className="form-label small fw-semibold">Start time</label>
-                        <input className="form-control form-control-sm" type="time" value={event.startTime} onChange={(e) => updateEvent(index, 'startTime', e.target.value)} />
-                      </div>
-                      <div className="col-6 col-md-3">
-                        <label className="form-label small fw-semibold">End time</label>
-                        <input className="form-control form-control-sm" type="time" value={event.endTime} onChange={(e) => updateEvent(index, 'endTime', e.target.value)} />
-                      </div>
-                      <div className="col-12 col-md-6">
-                        <label className="form-label small fw-semibold">Function notes</label>
-                        <input className="form-control form-control-sm" value={event.notes} onChange={(e) => updateEvent(index, 'notes', e.target.value)} placeholder="Optional setup details for this function" />
-                      </div>
-                    </div>
+                    );
+                  })}
+                </div>
+                <div className="d-flex justify-content-between mt-3 pt-3 border-top" style={{ borderColor: 'var(--vv-border)' }}>
+                  <button type="button" className="vv-btn-outline btn-sm" onClick={() => setStep(1)}>← Back</button>
+                  <button type="button" className="vv-btn-primary btn-sm" onClick={() => setStep(3)}>Next: Style &amp; Budget →</button>
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div>
+                <h3 className="h6 fw-bold mb-3">Step 3 — Preferred Style &amp; Budget</h3>
+                <div className="row g-3">
+                  <div className="col-md-6">
+                    <label className="form-label small fw-semibold">Decoration Style</label>
+                    <select className="form-select" value={form.style} onChange={(e) => setForm({ ...form, style: e.target.value })}>
+                      {STYLES.map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>
                   </div>
-                ))}
-              </section>
-
-              <div style={footerStyle}>
-                <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
-                <button type="button" className="primary-button" onClick={() => {
-                  if (!form.city.trim()) {
-                    setError('Please enter the event city.');
-                    return;
-                  }
-                  const today = todayInputValue();
-                  if (form.eventSchedule.some((event) => (
-                    !event.eventDate
-                    || event.eventDate < today
-                    || !Number.isInteger(Number(event.guestCount))
-                    || Number(event.guestCount) < 1
-                  ))) {
-                    setError('Add a valid future date and guest count for every function.');
-                    return;
-                  }
-                  setError('');
-                  setStep(2);
-                }}>Next: Requirements →</button>
+                  <div className="col-md-6">
+                    <label className="form-label small fw-semibold">Budget Range</label>
+                    <select className="form-select" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })}>
+                      {BUDGET_OPTIONS.map((b) => <option key={b} value={b}>{b}</option>)}
+                    </select>
+                  </div>
+                  {form.budget === 'Custom Budget' && (
+                    <div className="col-12">
+                      <label className="form-label small fw-semibold">Custom Budget Amount (₹)</label>
+                      <input type="number" className="form-control" min="0" value={form.customBudget} onChange={(e) => setForm({ ...form, customBudget: e.target.value })} placeholder="e.g. 75000" />
+                    </div>
+                  )}
+                </div>
+                <div className="d-flex justify-content-between mt-3 pt-3 border-top" style={{ borderColor: 'var(--vv-border)' }}>
+                  <button type="button" className="vv-btn-outline btn-sm" onClick={() => setStep(2)}>← Back</button>
+                  <button type="button" className="vv-btn-primary btn-sm" onClick={() => setStep(4)}>Next: Message →</button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* STEP 2: GUEST / DECOR REQUIREMENTS */}
-          {step === 2 && (
-            <div>
-              <h3 style={stepHeadingStyle}>Step 2 — Guest & Decor Requirements</h3>
-              <div style={{ marginBottom: '15px' }}>
-                <p className="small text-muted mb-3">Guest counts are recorded separately for each event date in your schedule.</p>
-              </div>
-
-              <label style={{ fontWeight: 600, display: 'block', marginBottom: '8px' }}>Decoration Required (Select all that apply):</label>
-              <div className="facility-checkbox-grid" style={{ maxHeight: '200px', overflowY: 'auto' }}>
-                {DECORATION_OPTIONS.map((item) => {
-                  const isChecked = form.decorationsRequired.includes(item);
-                  return (
-                    <label key={item} className={`facility-checkbox ${isChecked ? 'checked' : ''}`}>
-                      <input type="checkbox" checked={isChecked} onChange={() => toggleDecor(item)} />
-                      <span className="custom-check" aria-hidden="true">{isChecked ? '✓' : ''}</span>
-                      {item}
-                    </label>
-                  );
-                })}
-              </div>
-
-              <div style={footerStyle}>
-                <button type="button" className="secondary-button" onClick={() => setStep(1)}>← Back</button>
-                <button type="button" className="primary-button" onClick={() => setStep(3)}>Next: Style & Budget →</button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 3 & 4: STYLE & BUDGET */}
-          {step === 3 && (
-            <div>
-              <h3 style={stepHeadingStyle}>Step 3 & 4 — Preferred Style & Budget</h3>
-              <div className="venue-form-grid">
-                <label>
-                  Decoration Style
-                  <select value={form.style} onChange={(e) => setForm({ ...form, style: e.target.value })}>
-                    {STYLES.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </label>
-
-                <label>
-                  Budget Range
-                  <select value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })}>
-                    {BUDGET_OPTIONS.map((b) => <option key={b} value={b}>{b}</option>)}
-                  </select>
-                </label>
-
-                {form.budget === 'Custom Budget' && (
-                  <label className="form-full">
-                    Custom Budget Amount (₹)
-                    <input
-                      type="number"
-                      min="0"
-                      value={form.customBudget}
-                      onChange={(e) => setForm({ ...form, customBudget: e.target.value })}
-                      placeholder="e.g. 75000"
-                    />
-                  </label>
-                )}
-              </div>
-
-              <div style={footerStyle}>
-                <button type="button" className="secondary-button" onClick={() => setStep(2)}>← Back</button>
-                <button type="button" className="primary-button" onClick={() => setStep(4)}>Next: Message & Contact →</button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 5 & 6: MESSAGE & CONTACT */}
-          {step === 4 && (
-            <div>
-              <h3 style={stepHeadingStyle}>Step 5 & 6 — Message & Contact Information</h3>
-              <div className="venue-form-grid">
-                <label className="form-full">
-                  Tell the decorator what you need...
+            {step === 4 && (
+              <div>
+                <h3 className="h6 fw-bold mb-3">Step 4 — Message &amp; Contact</h3>
+                <div className="mb-3">
+                  <label className="form-label small fw-semibold">Tell the Decorator About Your Vision</label>
                   <textarea
+                    className="form-control"
                     rows="3"
                     value={form.message}
                     onChange={(e) => setForm({ ...form, message: e.target.value })}
-                    placeholder="I need floral mandap decoration, stage decoration and warm lighting for a 300 guest wedding."
+                    placeholder="Floral mandap colors, marigold Haldi setup, or warm evening lighting…"
                   />
-                </label>
-
-                <div className="form-full" style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', fontSize: '0.9rem' }}>
-                  <p style={{ margin: '0 0 4px', fontWeight: 600 }}>Contact Details (from your profile):</p>
-                  <p style={{ margin: '0 0 2px' }}>Name: {user?.name || 'Guest User'}</p>
-                  <p style={{ margin: '0 0 2px' }}>Email: {user?.email || 'N/A'}</p>
-                  <p style={{ margin: 0 }}>Phone: {user?.phone || 'Not provided'}</p>
+                </div>
+                <div className="p-3 rounded-3 vv-surface-sky small">
+                  <strong className="d-block mb-1">Your Contact Details</strong>
+                  <div>Name: {user?.name || 'Guest User'}</div>
+                  <div>Email: {user?.email || 'N/A'}</div>
+                  <div>Phone: {user?.phone || 'Not provided'}</div>
+                </div>
+                <div className="d-flex justify-content-between mt-3 pt-3 border-top" style={{ borderColor: 'var(--vv-border)' }}>
+                  <button type="button" className="vv-btn-outline btn-sm" onClick={() => setStep(3)}>← Back</button>
+                  <button type="submit" className="vv-btn-primary btn-sm" disabled={loading}>
+                    {loading ? 'Sending Enquiry…' : 'Send Enquiry'}
+                  </button>
                 </div>
               </div>
-
-              <div style={footerStyle}>
-                <button type="button" className="secondary-button" onClick={() => setStep(3)}>← Back</button>
-                <button type="submit" className="primary-button" disabled={loading} style={{ background: '#7c3aed' }}>
-                  {loading ? 'Sending enquiry…' : 'Send Enquiry'}
-                </button>
-              </div>
-            </div>
-          )}
-        </form>
+            )}
+          </form>
+        </div>
       </div>
     </div>
   );
 }
-
-const overlayStyle = {
-  position: 'fixed',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  background: 'rgba(0,0,0,0.6)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 1100,
-  padding: '20px',
-};
-
-const modalStyle = {
-  background: '#fff',
-  borderRadius: '12px',
-  maxWidth: '820px',
-  width: '100%',
-  padding: '25px',
-  maxHeight: '90vh',
-  overflowY: 'auto',
-  boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)',
-};
-
-const stepHeadingStyle = {
-  fontSize: '1.1rem',
-  color: '#4f46e5',
-  marginTop: 0,
-  marginBottom: '15px',
-};
-
-const footerStyle = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  marginTop: '25px',
-  paddingTop: '15px',
-  borderTop: '1px solid #e2e8f0',
-};

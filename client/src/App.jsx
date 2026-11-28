@@ -1,9 +1,11 @@
+import { Component, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
 import RoleRoute from './components/RoleRoute';
 import { AuthProvider } from './context/AuthContext';
 import { ComparisonProvider } from './context/ComparisonContext';
 import { useAuth } from './context/useAuth';
+import { initCardScrollAnimations } from './utils/cardAnimations';
 import DashboardPage from './pages/DashboardPage';
 import AdminBookingsPage from './pages/AdminBookingsPage';
 import AdminVenuesPage from './pages/AdminVenuesPage';
@@ -18,6 +20,12 @@ import UserCateringBookingsPage from './pages/UserCateringBookingsPage';
 import UserCateringBookingDetailsPage from './pages/UserCateringBookingDetailsPage';
 import UserCateringInquiryPage from './pages/UserCateringInquiryPage';
 import UserBudgetDashboardPage from './pages/UserBudgetDashboardPage';
+import UserExploreServicesPage from './pages/UserExploreServicesPage';
+import UserWeddingTimelinePage from './pages/UserWeddingTimelinePage';
+import UserVenueVisitsPage from './pages/UserVenueVisitsPage';
+import UserNotificationsPage from './pages/UserNotificationsPage';
+import UserProfilePage from './pages/UserProfilePage';
+import UserSettingsPage from './pages/UserSettingsPage';
 import CateringMarketplacePage from './pages/CateringMarketplacePage';
 import VenueDetailsPage from './pages/VenueDetailsPage';
 import VenueMarketplacePage from './pages/VenueMarketplacePage';
@@ -29,23 +37,54 @@ import VendorDecoratorEnquiriesPage from './pages/VendorDecoratorEnquiriesPage';
 import AdminDecoratorsPage from './pages/AdminDecoratorsPage';
 import VendorBookingsPage from './pages/VendorBookingsPage';
 import VendorRegisterPage from './pages/VendorRegisterPage';
-import VendorVenuesPage from './pages/VendorVenuesPage';
-import VendorCateringPage from './pages/VendorCateringPage';
 import VendorCateringBookingsPage from './pages/VendorCateringBookingsPage';
 import VendorCateringBookingDetailsPage from './pages/VendorCateringBookingDetailsPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
 import VenueComparePage from './pages/VenueComparePage';
+import ExploreVendorsPage from './pages/ExploreVendorsPage';
 import VendorProfilePage from './pages/VendorProfilePage';
 import VendorPortfolioPage from './pages/VendorPortfolioPage';
 import ComparisonTray from './components/ComparisonControls';
+import AdminKitLayout from './components/adminkit/AdminKitLayout';
 import './App.css';
+
+class AppErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="container py-5">
+          <div className="card p-4 shadow-sm">
+            <h1 className="h4 fw-bold mb-2">Something went wrong displaying this page</h1>
+            <p className="text-muted mb-3">{this.state.error.message || 'Unexpected rendering error.'}</p>
+            <div>
+              <button
+                type="button"
+                className="btn btn-dark btn-sm"
+                onClick={() => window.location.reload()}
+              >
+                Reload Page
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
 
 function AppRoutes() {
   const { loading, isAuthenticated, user } = useAuth();
-
-  if (loading) {
-    return <div className="auth-loading">Loading your session...</div>;
-  }
 
   return (
     <Routes>
@@ -56,12 +95,13 @@ function AppRoutes() {
       <Route path="/catering" element={<CateringMarketplacePage />} />
       <Route path="/decorators" element={<DecoratorMarketplacePage />} />
       <Route path="/decorators/:id" element={<DecoratorDetailsPage />} />
+      <Route path="/vendors" element={<ExploreVendorsPage />} />
       <Route path="/vendors/:id" element={<VendorProfilePage />} />
-      <Route path="/register" element={isAuthenticated ? <Navigate to={`/${user.role}/dashboard`} replace /> : <RegisterPage />} />
-      <Route path="/register/vendor" element={isAuthenticated ? <Navigate to={`/${user.role}/dashboard`} replace /> : <VendorRegisterPage />} />
+      <Route path="/register" element={!loading && isAuthenticated ? <Navigate to={`/${user.role}/dashboard`} replace /> : <RegisterPage />} />
+      <Route path="/register/vendor" element={!loading && isAuthenticated ? <Navigate to={`/${user.role}/dashboard`} replace /> : <VendorRegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/login" element={isAuthenticated ? <Navigate to={`/${user.role}/dashboard`} replace /> : <LoginPage />} />
+      <Route path="/login" element={!loading && isAuthenticated ? <Navigate to={`/${user.role}/dashboard`} replace /> : <LoginPage />} />
 
       <Route
         path="/user/dashboard"
@@ -154,13 +194,85 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/user/quotations"
+        element={
+          <ProtectedRoute>
+            <RoleRoute allowedRoles={['user']}>
+              <UserBudgetDashboardPage />
+            </RoleRoute>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/user/explore"
+        element={
+          <ProtectedRoute>
+            <RoleRoute allowedRoles={['user']}>
+              <UserExploreServicesPage />
+            </RoleRoute>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/user/wedding"
+        element={
+          <ProtectedRoute>
+            <RoleRoute allowedRoles={['user']}>
+              <UserWeddingTimelinePage />
+            </RoleRoute>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/user/visits"
+        element={
+          <ProtectedRoute>
+            <RoleRoute allowedRoles={['user']}>
+              <UserVenueVisitsPage />
+            </RoleRoute>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/user/notifications"
+        element={
+          <ProtectedRoute>
+            <RoleRoute allowedRoles={['user']}>
+              <UserNotificationsPage />
+            </RoleRoute>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/user/profile"
+        element={
+          <ProtectedRoute>
+            <RoleRoute allowedRoles={['user']}>
+              <UserProfilePage />
+            </RoleRoute>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/user/settings"
+        element={
+          <ProtectedRoute>
+            <RoleRoute allowedRoles={['user']}>
+              <UserSettingsPage />
+            </RoleRoute>
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         path="/vendor/dashboard"
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <DashboardPage role="vendor" />
+              <AdminKitLayout role="vendor">
+                <DashboardPage role="vendor" />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -171,7 +283,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorServicesPage />
+              <AdminKitLayout role="vendor">
+                <VendorServicesPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -181,7 +295,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorServicesPage />
+              <AdminKitLayout role="vendor">
+                <VendorServicesPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -191,7 +307,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorServicesPage />
+              <AdminKitLayout role="vendor">
+                <VendorServicesPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -201,7 +319,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorServicesPage />
+              <AdminKitLayout role="vendor">
+                <VendorServicesPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -211,7 +331,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorServicesPage />
+              <AdminKitLayout role="vendor">
+                <VendorServicesPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -221,7 +343,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorServicesPage />
+              <AdminKitLayout role="vendor">
+                <VendorServicesPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -231,7 +355,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorServicesPage />
+              <AdminKitLayout role="vendor">
+                <VendorServicesPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -241,7 +367,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorServicesPage />
+              <AdminKitLayout role="vendor">
+                <VendorServicesPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -251,7 +379,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorServicesPage />
+              <AdminKitLayout role="vendor">
+                <VendorServicesPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -261,7 +391,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorDecoratorEnquiriesPage />
+              <AdminKitLayout role="vendor">
+                <VendorDecoratorEnquiriesPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -271,7 +403,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorCateringBookingsPage />
+              <AdminKitLayout role="vendor">
+                <VendorCateringBookingsPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -281,7 +415,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorCateringBookingDetailsPage />
+              <AdminKitLayout role="vendor">
+                <VendorCateringBookingDetailsPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -291,7 +427,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorBookingsPage />
+              <AdminKitLayout role="vendor">
+                <VendorBookingsPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -301,7 +439,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorBookingsPage />
+              <AdminKitLayout role="vendor">
+                <VendorBookingsPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -311,7 +451,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['vendor']}>
-              <VendorPortfolioPage />
+              <AdminKitLayout role="vendor">
+                <VendorPortfolioPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -322,7 +464,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['admin']}>
-              <DashboardPage role="admin" />
+              <AdminKitLayout role="admin">
+                <DashboardPage role="admin" />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -333,7 +477,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['admin']}>
-              <AdminVenuesPage />
+              <AdminKitLayout role="admin">
+                <AdminVenuesPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -343,7 +489,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['admin']}>
-              <AdminCateringPage />
+              <AdminKitLayout role="admin">
+                <AdminCateringPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -353,7 +501,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['admin']}>
-              <AdminDecoratorsPage />
+              <AdminKitLayout role="admin">
+                <AdminDecoratorsPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -363,7 +513,9 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RoleRoute allowedRoles={['admin']}>
-              <AdminBookingsPage />
+              <AdminKitLayout role="admin">
+                <AdminBookingsPage />
+              </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>
         }
@@ -375,15 +527,19 @@ function AppRoutes() {
 }
 
 function App() {
+  useEffect(() => initCardScrollAnimations(), []);
+
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <ComparisonProvider>
-          <AppRoutes />
-          <ComparisonTray />
-        </ComparisonProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <AppErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <ComparisonProvider>
+            <AppRoutes />
+            <ComparisonTray />
+          </ComparisonProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </AppErrorBoundary>
   );
 }
 

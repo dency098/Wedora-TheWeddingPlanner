@@ -58,11 +58,14 @@ const createEnquiry = async (req, res, next) => {
       cateringRequired,
       decorationRequired,
       djRequired,
+      roomsNeeded,
       numberOfRooms,
       message,
       userName,
       userEmail,
       userPhone,
+      whatsappNumber,
+      timeSlot,
     } = req.body;
 
     const targetVenueId = venueId || venueBody;
@@ -83,8 +86,10 @@ const createEnquiry = async (req, res, next) => {
         const startMinutes = parseTimeMinutes(item?.startTime || '');
         const endMinutes = parseTimeMinutes(item?.endTime || '');
         return {
+          dayNumber: index + 1,
           eventType: item?.eventType || eventType || 'Wedding',
           eventDate: parsedDate,
+          timeSlot: item?.timeSlot || timeSlot || 'Full Day',
           startTime: item?.startTime || '',
           endTime: item?.endTime || '',
           guestCount: guestValue,
@@ -102,8 +107,10 @@ const createEnquiry = async (req, res, next) => {
         return respondError(res, 400, 'Event type, event date, city, and guest count are required.');
       }
       processedSchedule = [{
+        dayNumber: 1,
         eventType,
         eventDate: new Date(eventDate),
+        timeSlot: timeSlot || 'Full Day',
         startTime: '',
         endTime: '',
         guestCount: Number(guestCount),
@@ -182,6 +189,7 @@ const createEnquiry = async (req, res, next) => {
     let derivedName = userName;
     let derivedEmail = userEmail;
     let derivedPhone = userPhone || '';
+    let derivedWhatsapp = whatsappNumber || '';
 
     if (req.user?.id) {
       const dbUser = (await User.findById(req.user.id).lean()) || (await Vendor.findById(req.user.id).lean());
@@ -189,6 +197,7 @@ const createEnquiry = async (req, res, next) => {
         derivedName = dbUser.name || dbUser.businessName || derivedName;
         derivedEmail = dbUser.email || derivedEmail;
         derivedPhone = dbUser.phone || derivedPhone;
+        derivedWhatsapp = dbUser.whatsappNumber || dbUser.phone || derivedWhatsapp;
       }
     }
 
@@ -196,12 +205,15 @@ const createEnquiry = async (req, res, next) => {
       return respondError(res, 401, 'Please log in to send a venue enquiry.');
     }
 
+    const roomsCount = roomsNeeded !== undefined ? Number(roomsNeeded) : (numberOfRooms ? Number(numberOfRooms) : 0);
+
     const enquiry = await VenueEnquiry.create({
       user: req.user.id,
       vendor: venueObj.vendor,
       venue: venueObj._id,
       eventType: primaryEvent.eventType,
       eventDate: primaryEvent.eventDate,
+      timeSlot: primaryEvent.timeSlot || timeSlot || 'Full Day',
       eventSchedule: processedSchedule.map(({ _index, _startMinutes, _endMinutes, ...cleanItem }) => cleanItem),
       city: primaryEvent.city || city || venueObj.city,
       guestCount: primaryEvent.guestCount,
@@ -211,11 +223,13 @@ const createEnquiry = async (req, res, next) => {
       cateringRequired: Boolean(cateringRequired),
       decorationRequired: Boolean(decorationRequired),
       djRequired: Boolean(djRequired),
-      numberOfRooms: numberOfRooms ? Number(numberOfRooms) : 0,
+      numberOfRooms: roomsCount,
+      roomsNeeded: roomsCount,
       message: message || '',
       userName: derivedName,
       userEmail: derivedEmail,
       userPhone: derivedPhone,
+      whatsappNumber: derivedWhatsapp || derivedPhone,
       status: 'pending',
     });
 
@@ -455,23 +469,44 @@ const createOrUpdateQuotation = async (req, res, next) => {
       baseVenuePrice,
       eventsBreakdown,
       additionalServiceCharges = 0,
+      additionalCustomizationCharges = 0,
       cateringCharges = 0,
       decorationCharges = 0,
       tax = 0,
+      gstPercentage,
       discount = 0,
+      discountPercentage = 0,
       advancePercentage = 30,
       validUntil,
       paymentTerms,
+      cancellationTerms,
       vendorNotes,
       termsAndConditions,
       revise = false,
+      quotationNumber: customQuotationNumber,
+      quotationId: customQuotationId,
     } = body;
     const enquiry = await VenueEnquiry.findOne({ _id: req.params.id, vendor: req.user.id })
       .populate('venue', 'venueName');
 
     if (enquiry) {
       if (!enquiry.response?.eventAvailabilities?.length) {
-        return respondError(res, 409, 'Submit the event-by-event availability response before sending a quotation.');
+        const scheduleForAvail = Array.isArray(enquiry.eventSchedule) && enquiry.eventSchedule.length
+          ? enquiry.eventSchedule
+          : [{ eventType: enquiry.eventType, eventDate: enquiry.eventDate, guestCount: enquiry.guestCount }];
+        enquiry.response = {
+          availabilityStatus: 'available',
+          estimatedPrice: baseVenuePrice || 0,
+          vendorMessage: vendorNotes || 'Accepted inquiry with custom quotation.',
+          eventAvailabilities: scheduleForAvail.map((item, idx) => ({
+            eventIndex: idx,
+            eventType: item.eventType || 'Event',
+            eventDate: item.eventDate,
+            status: 'available',
+            reason: 'Available and quoted',
+          })),
+          respondedAt: new Date(),
+        };
       }
       if (enquiry.quotation && (revise !== true || enquiry.quotation.quotationStatus === 'accepted')) {
         return respondError(res, 409, enquiry.quotation.quotationStatus === 'accepted'
@@ -481,6 +516,7 @@ const createOrUpdateQuotation = async (req, res, next) => {
       if (!isValidMoney(baseVenuePrice)) return respondError(res, 400, 'Base venue price must be a valid non-negative amount.');
       for (const [field, value] of Object.entries({
         additionalServiceCharges,
+        additionalCustomizationCharges,
         cateringCharges,
         decorationCharges,
         tax,
@@ -511,8 +547,10 @@ const createOrUpdateQuotation = async (req, res, next) => {
         }
         checkedBreakdown.push({
           ...event,
+          dayNumber: scheduled.dayNumber || index + 1,
           eventType: scheduled.eventType,
           eventDate: scheduled.eventDate,
+          timeSlot: scheduled.timeSlot || event.timeSlot || 'Full Day',
           guestCount: scheduled.guestCount,
         });
       }
@@ -524,23 +562,38 @@ const createOrUpdateQuotation = async (req, res, next) => {
         }
       }
 
+      const rawCustomizationCharges = Number(additionalCustomizationCharges || additionalServiceCharges || 0);
+
       const calculated = calculateQuotation({
         baseVenuePrice,
         eventsBreakdown: checkedBreakdown,
-        additionalServiceCharges,
+        additionalCustomizationCharges: rawCustomizationCharges,
+        additionalServiceCharges: rawCustomizationCharges,
         cateringCharges,
         decorationCharges,
         tax,
+        gstPercentage,
         discount,
+        discountPercentage,
         advancePercentage,
       });
+
       const nextRevision = (enquiry.quotation?.revisionNumber || 0) + 1;
+      const qNum = customQuotationNumber || customQuotationId || enquiry.quotation?.quotationNumber || `QTN-${enquiry._id.toString().slice(-6).toUpperCase()}-${Date.now().toString().slice(-4)}`;
+
       enquiry.quotation = {
         ...calculated,
+        estimatedTotal: calculated.totalEstimatedAmount || calculated.grandTotalAmount,
+        totalEstimatedAmount: calculated.totalEstimatedAmount || calculated.grandTotalAmount,
+        grandTotalAmount: calculated.grandTotalAmount || calculated.totalEstimatedAmount,
+        quotationNumber: qNum,
+        quotationDate: new Date(),
+        selectedEventDates: checkedBreakdown,
         validUntil: parsedValidUntil,
-        paymentTerms: paymentTerms || '30% Advance to confirm booking, balance before event date.',
+        paymentTerms: paymentTerms || '30% Advance on booking confirmation. Balance payable 7 days prior to event.',
+        cancellationTerms: cancellationTerms || '100% refund if cancelled 60+ days before event. 50% refund between 30-60 days. Non-refundable within 30 days.',
         vendorNotes: vendorNotes || '',
-        termsAndConditions: termsAndConditions || '',
+        termsAndConditions: termsAndConditions || 'Standard rules apply. Sound permits allowed up to designated timings.',
         quotationStatus: 'sent',
         revisionNumber: nextRevision,
         sentAt: new Date(),
@@ -551,10 +604,10 @@ const createOrUpdateQuotation = async (req, res, next) => {
       await Notification.create({
         recipient: enquiry.user,
         recipientRole: 'user',
-        message: `Vendor sent ${nextRevision > 1 ? 'a revised ' : 'a '}quotation for ${enquiry.venue?.venueName || 'Venue'} (Total: ₹${calculated.totalEstimatedAmount.toLocaleString('en-IN')}).`,
+        message: `Vendor generated quotation ${qNum} for ${enquiry.venue?.venueName || 'Venue'} (Total: ₹${calculated.grandTotalAmount.toLocaleString('en-IN')}).`,
       });
 
-      return res.json({ success: true, message: 'Venue quotation sent successfully.', data: enquiry });
+      return res.json({ success: true, message: 'Venue quotation generated and sent successfully.', data: enquiry });
     }
 
     const booking = await VenueBooking.findOne({ _id: req.params.id, vendor: req.user.id })
@@ -575,6 +628,9 @@ const createOrUpdateQuotation = async (req, res, next) => {
     });
     booking.quotation = {
       ...calculated,
+      estimatedTotal: calculated.totalEstimatedAmount || calculated.grandTotalAmount,
+      totalEstimatedAmount: calculated.totalEstimatedAmount || calculated.grandTotalAmount,
+      grandTotalAmount: calculated.grandTotalAmount || calculated.totalEstimatedAmount,
       validUntil: validUntil ? new Date(validUntil) : undefined,
       paymentTerms: paymentTerms || '30% Advance to confirm booking, balance before event date.',
       vendorNotes: vendorNotes || '',
@@ -636,6 +692,56 @@ const respondToQuotationUser = async (req, res, next) => {
         { returnDocument: 'after', runValidators: true }
       ).populate('venue', 'venueName');
       if (!updated) return respondError(res, 409, 'This quotation has already been answered.');
+
+      // STEP 3: BOOKING CREATION ON ACCEPTANCE FOR VENUE
+      if (action === 'accept') {
+        try {
+          const q = updated.quotation || {};
+          const total = Number(q.totalEstimatedAmount || q.grandTotalAmount || q.finalPayableAmountAfterDiscount || q.estimatedTotal || 0);
+          const advAmt = Number(q.advanceAmount || Math.round(total * 0.3));
+          const remAmt = Number(q.remainingAmount || Math.max(0, total - advAmt));
+
+          let linkedBooking = await VenueBooking.findOne({ enquiryId: updated._id });
+          if (!linkedBooking) {
+            linkedBooking = await VenueBooking.create({
+              user: updated.user,
+              vendor: updated.vendor,
+              serviceType: 'venue',
+              venue: updated.venue?._id || updated.venue,
+              enquiryId: updated._id,
+              eventDate: updated.eventDate,
+              guestCount: updated.guestCount || 1,
+              eventType: updated.eventType,
+              eventSchedule: updated.eventSchedule || [],
+              message: updated.message || '',
+              estimatedPrice: total,
+              status: 'accepted',
+              quotationStatus: 'accepted',
+              quotation: {
+                ...q,
+                estimatedTotal: total,
+                totalEstimatedAmount: total,
+                grandTotalAmount: q.grandTotalAmount || total,
+                advanceAmount: advAmt,
+                remainingAmount: remAmt,
+                quotationStatus: 'accepted',
+                sentAt: q.sentAt || new Date(),
+                respondedAt: new Date(),
+              },
+              lifecycleEvents: [{
+                type: 'quotation_accepted',
+                actorRole: 'user',
+                actorId: req.user.id,
+                message: 'Customer accepted quotation. Booking request initiated.',
+                occurredAt: new Date(),
+              }],
+            });
+            await VenueEnquiry.findByIdAndUpdate(updated._id, { bookingId: linkedBooking._id });
+          }
+        } catch (bookingErr) {
+          console.error('Error creating linked venue booking:', bookingErr);
+        }
+      }
 
       await Notification.create({
         recipient: updated.vendor,
@@ -1004,6 +1110,195 @@ const confirmEnquiryVisitProposal = async (req, res, next) => {
   }
 };
 
+const payAdvanceDepositVenue = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid ID.');
+    const { paymentMethod = 'UPI', paymentReference = '', notes = '' } = req.body;
+
+    let enquiry = await VenueEnquiry.findOne({ _id: req.params.id, user: req.user.id }).populate('venue', 'venueName');
+    let booking = await VenueBooking.findOne({ _id: req.params.id, user: req.user.id }).populate('venue', 'venueName');
+
+    if (!enquiry && !booking) return respondError(res, 404, 'Enquiry or booking record not found.');
+
+    const target = enquiry || booking;
+    const q = target.quotation || {};
+    const advAmt = Number(q.advanceAmount || 0);
+    const ref = paymentReference.trim() || `TXN-VENUE-${Date.now().toString(36).toUpperCase()}`;
+
+    if (enquiry) {
+      enquiry.advancePaid = true;
+      enquiry.advancePaidAmount = advAmt;
+      enquiry.advancePaidAt = new Date();
+      enquiry.paymentReference = ref;
+      enquiry.paymentMethod = paymentMethod;
+      enquiry.status = 'advance_paid';
+      await enquiry.save();
+
+      if (enquiry.bookingId) {
+        await VenueBooking.findByIdAndUpdate(enquiry.bookingId, {
+          advancePaid: true,
+          advancePaidAmount: advAmt,
+          advancePaidAt: new Date(),
+          paymentReference: ref,
+          paymentMethod,
+          status: 'advance_paid',
+          $push: {
+            lifecycleEvents: {
+              type: 'advance_paid',
+              actorRole: 'user',
+              actorId: req.user.id,
+              message: `Customer paid advance deposit of ₹${advAmt.toLocaleString('en-IN')} via ${paymentMethod} (Ref: ${ref}).`,
+              occurredAt: new Date(),
+            },
+          },
+        });
+      }
+    }
+
+    if (booking) {
+      booking.advancePaid = true;
+      booking.advancePaidAmount = advAmt;
+      booking.advancePaidAt = new Date();
+      booking.paymentReference = ref;
+      booking.paymentMethod = paymentMethod;
+      booking.status = 'advance_paid';
+      booking.lifecycleEvents.push({
+        type: 'advance_paid',
+        actorRole: 'user',
+        actorId: req.user.id,
+        message: `Customer paid advance deposit of ₹${advAmt.toLocaleString('en-IN')} via ${paymentMethod} (Ref: ${ref}).`,
+        occurredAt: new Date(),
+      });
+      await booking.save();
+    }
+
+    await Notification.create({
+      recipient: target.vendor,
+      recipientRole: 'vendor',
+      message: `Advance deposit of ₹${advAmt.toLocaleString('en-IN')} received for ${target.venue?.venueName || 'Venue'} (Ref: ${ref}).`,
+    });
+
+    return res.json({
+      success: true,
+      message: `Advance payment of ₹${advAmt.toLocaleString('en-IN')} recorded successfully!`,
+      data: target,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const confirmEnquiryBookingVendor = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid ID.');
+    let enquiry = await VenueEnquiry.findOne({ _id: req.params.id, vendor: req.user.id }).populate('venue', 'venueName');
+    let booking = await VenueBooking.findOne({ _id: req.params.id, vendor: req.user.id }).populate('venue', 'venueName');
+
+    if (!enquiry && !booking) return respondError(res, 404, 'Enquiry or booking not found.');
+
+    if (enquiry) {
+      enquiry.status = 'confirmed';
+      enquiry.confirmedAt = new Date();
+      await enquiry.save();
+      if (enquiry.bookingId) {
+        await VenueBooking.findByIdAndUpdate(enquiry.bookingId, {
+          status: 'confirmed',
+          $push: {
+            lifecycleEvents: {
+              type: 'booking_confirmed',
+              actorRole: 'vendor',
+              actorId: req.user.id,
+              message: 'Vendor confirmed booking.',
+              occurredAt: new Date(),
+            },
+          },
+        });
+      }
+    }
+
+    if (booking) {
+      booking.status = 'confirmed';
+      booking.lifecycleEvents.push({
+        type: 'booking_confirmed',
+        actorRole: 'vendor',
+        actorId: req.user.id,
+        message: 'Vendor confirmed booking.',
+        occurredAt: new Date(),
+      });
+      await booking.save();
+    }
+
+    const target = enquiry || booking;
+    const advAmt = target.quotation?.advanceAmount || 0;
+    await Notification.create({
+      recipient: target.user,
+      recipientRole: 'user',
+      message: `Your booking for ${target.venue?.venueName || 'Venue'} is confirmed! Advance payment of ₹${advAmt.toLocaleString('en-IN')} is requested.`,
+    });
+
+    return res.json({ success: true, message: 'Booking confirmed successfully.', data: target });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const rejectEnquiryBookingVendor = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid ID.');
+    const { rejectionReason = '' } = req.body;
+    let enquiry = await VenueEnquiry.findOne({ _id: req.params.id, vendor: req.user.id }).populate('venue', 'venueName');
+    let booking = await VenueBooking.findOne({ _id: req.params.id, vendor: req.user.id }).populate('venue', 'venueName');
+
+    if (!enquiry && !booking) return respondError(res, 404, 'Enquiry or booking not found.');
+
+    const reason = rejectionReason.trim() || 'Vendor unable to fulfill booking for the requested dates.';
+    if (enquiry) {
+      enquiry.status = 'rejected';
+      enquiry.vendorRejectionReason = reason;
+      await enquiry.save();
+      if (enquiry.bookingId) {
+        await VenueBooking.findByIdAndUpdate(enquiry.bookingId, {
+          status: 'rejected',
+          vendorRejectionReason: reason,
+          $push: {
+            lifecycleEvents: {
+              type: 'rejected_by_vendor',
+              actorRole: 'vendor',
+              actorId: req.user.id,
+              message: reason,
+              occurredAt: new Date(),
+            },
+          },
+        });
+      }
+    }
+
+    if (booking) {
+      booking.status = 'rejected';
+      booking.vendorRejectionReason = reason;
+      booking.lifecycleEvents.push({
+        type: 'rejected_by_vendor',
+        actorRole: 'vendor',
+        actorId: req.user.id,
+        message: reason,
+        occurredAt: new Date(),
+      });
+      await booking.save();
+    }
+
+    const target = enquiry || booking;
+    await Notification.create({
+      recipient: target.user,
+      recipientRole: 'user',
+      message: `Vendor could not accept your booking for ${target.venue?.venueName || 'Venue'}: ${reason}`,
+    });
+
+    return res.json({ success: true, message: 'Booking rejected.', data: target });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   createEnquiry,
   createTestEnquiry,
@@ -1015,4 +1310,7 @@ module.exports = {
   requestEnquiryVisit,
   respondToEnquiryVisit,
   confirmEnquiryVisitProposal,
+  payAdvanceDepositVenue,
+  confirmEnquiryBookingVendor,
+  rejectEnquiryBookingVendor,
 };

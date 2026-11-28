@@ -7,6 +7,7 @@ import {
   setCateringActive,
   updateCatering,
 } from '../services/cateringService';
+import { openPdfPreview } from '../utils/pdfViewer';
 
 const dietaryOptions = ['Veg', 'Non-Veg', 'Both'];
 const staffingOptionsList = ['Catering Boys', 'Food Warmers', 'Servers', 'Male Staff', 'Female Staff'];
@@ -242,7 +243,18 @@ export default function VendorCateringPage() {
           <div className="venue-form-section-heading"><span>03</span><div><h2>Pricing & Menus</h2></div></div>
           <div className="venue-form-grid">
             <label>Price per plate (₹)<input type="number" name="pricePerPlate" min="0" step="1" value={form.pricePerPlate} onChange={change} required /><FieldError value={fieldErrors.pricePerPlate} /></label>
-            <label>Menu PDF URL<input type="url" name="menuPdf" value={form.menuPdf} onChange={change} placeholder="https://..." /><FieldError value={fieldErrors.menuPdf} /></label>
+            <label>
+              Menu PDF URL
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input type="text" name="menuPdf" value={form.menuPdf} onChange={change} placeholder="https://..." style={{ flex: 1 }} />
+                {form.menuPdf && (
+                  <button type="button" className="secondary-button" onClick={() => openPdfPreview(form.menuPdf, 'Menu.pdf')} style={{ padding: '4px 10px', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    Preview
+                  </button>
+                )}
+              </div>
+              <FieldError value={fieldErrors.menuPdf} />
+            </label>
           </div>
         </section>
 

@@ -1,128 +1,253 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import UserPortalLayout from '../components/user/UserPortalLayout';
+import WedoraPageBanner from '../components/user/WedoraPageBanner';
+import { OrnamentalDivider } from '../components/user/VivaahMotifs';
 import { getUserVenueBookings } from '../services/bookingService';
+import { getUserVenueEnquiries } from '../services/venueEnquiryService';
 import { getUserCateringInquiries } from '../services/cateringInquiryService';
+import { getUserDecoratorEnquiries } from '../services/decoratorEnquiryService';
 
-const formatPrice = (value) => new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-}).format(value || 0);
+const formatPrice = (value) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
 
 export default function UserBudgetDashboardPage() {
-  const [venueBookings, setVenueBookings] = useState([]);
+  const [venueItems, setVenueItems] = useState([]);
   const [cateringInquiries, setCateringInquiries] = useState([]);
+  const [decoratorEnquiries, setDecoratorEnquiries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      getUserVenueBookings(),
-      getUserCateringInquiries()
+      getUserVenueBookings().catch(() => []),
+      getUserVenueEnquiries().catch(() => []),
+      getUserCateringInquiries().catch(() => []),
+      getUserDecoratorEnquiries().catch(() => []),
     ])
-    .then(([venues, caterings]) => {
-      if (active) {
-        setVenueBookings(venues);
-        setCateringInquiries(caterings);
-      }
-    })
-    .catch((err) => {
-      if (active) setError('Failed to load budget data.');
-    })
-    .finally(() => {
-      if (active) setLoading(false);
-    });
-    
-    return () => { active = false; };
+      .then(([vBook, vEnq, caterings, decorators]) => {
+        if (!active) return;
+        const mergedVenues = Array.from(
+          new Map([...(vBook || []), ...(vEnq || [])].map((item) => [item._id, item])).values()
+        );
+        setVenueItems(mergedVenues);
+        setCateringInquiries(caterings || []);
+        setDecoratorEnquiries(decorators || []);
+      })
+      .catch(() => {
+        if (active) setError('Failed to load budget & quotation data.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  if (loading) return <main className="venue-state">Loading budget overview...</main>;
-  
-  const activeVenues = venueBookings.filter(b => !['cancelled', 'rejected'].includes(b.status));
-  const activeCatering = cateringInquiries.filter(c => !['cancelled', 'rejected'].includes(c.status));
-  
-  const totalVenueEstimate = activeVenues.reduce((acc, curr) => acc + Number(curr.estimatedPrice || (curr.quotation?.estimatedTotal || 0)), 0);
-  const totalCateringEstimate = activeCatering.reduce((acc, curr) => acc + Number(curr.quotation?.estimatedTotal || 0), 0);
-  
-  const totalEstimate = totalVenueEstimate + totalCateringEstimate;
+  const activeVenues = venueItems.filter((b) => !['cancelled', 'rejected'].includes(b.status));
+  const activeCatering = cateringInquiries.filter((c) => !['cancelled', 'rejected'].includes(c.status));
+  const activeDecorators = decoratorEnquiries.filter((d) => !['cancelled', 'rejected'].includes(d.status));
+
+  const venueTotal = activeVenues.reduce(
+    (acc, curr) => acc + Number(curr.quotation?.finalPayableAmount || curr.quotation?.totalEstimatedAmount || curr.quotation?.estimatedTotal || curr.estimatedPrice || 0),
+    0
+  );
+  const cateringTotal = activeCatering.reduce(
+    (acc, curr) => acc + Number(curr.quotation?.estimatedTotal || curr.response?.estimatedPrice || 0),
+    0
+  );
+  const decoratorTotal = activeDecorators.reduce(
+    (acc, curr) => acc + Number(curr.quotation?.estimatedTotal || curr.response?.estimatedPrice || 0),
+    0
+  );
+
+  const totalEstimate = venueTotal + cateringTotal + decoratorTotal;
+
+  const quotedCount =
+    activeVenues.filter((v) => v.quotation).length +
+    activeCatering.filter((c) => c.quotation).length +
+    activeDecorators.filter((d) => d.quotation).length;
 
   return (
-    <main className="venue-management-page">
-      <header className="venue-management-heading">
-        <div>
-          <p className="eyebrow">Your Wedding</p>
-          <h1>Budget & Estimates Hub</h1>
-          <p>Track all your vendor quotations in one place.</p>
-        </div>
-      </header>
+    <UserPortalLayout pageTitle="Budget & Quotations">
+      <WedoraPageBanner
+        insideContainer
+        theme="document"
+        tone="yellow"
+        image="/images/indian-engagement-ceremony.jpg"
+        imageAlt="Elegant Indian wedding arrangements"
+        kicker="Wedding Finances"
+        title="Budget & Quotations Hub"
+        subtitle="Clear pricing breakdowns, advance payment requirements, and vendor quotations across all categories."
+        actions={
+          <Link to="/user/bookings" className="vv-btn-primary btn-sm">Review Venue Quotes</Link>
+        }
+      />
 
-      {error && <div className="venue-alert error" role="alert">{error}</div>}
+      {error && <div className="alert alert-danger small mb-4" role="alert">{error}</div>}
+      {loading && <div className="vv-card p-5 text-center" style={{ color: 'var(--vv-text-muted)' }}>Loading budget overview…</div>}
 
-      <section className="stats-grid" style={{ marginBottom: '2rem' }}>
-        <article className="stat-card">
-          <span>Total Estimated Budget</span>
-          <strong>{formatPrice(totalEstimate)}</strong>
-        </article>
-        <article className="stat-card">
-          <span>Venue Costs</span>
-          <strong>{formatPrice(totalVenueEstimate)}</strong>
-        </article>
-        <article className="stat-card">
-          <span>Catering Costs</span>
-          <strong>{formatPrice(totalCateringEstimate)}</strong>
-        </article>
-        <article className="stat-card">
-          <span>Active Quotations</span>
-          <strong>{activeVenues.length + activeCatering.length}</strong>
-        </article>
-      </section>
-
-      <section className="panel-grid two-columns">
-        <div className="panel panel-large">
-          <div className="panel-header"><h2>Venue Estimates</h2><Link to="/user/bookings">Manage</Link></div>
-          {activeVenues.length === 0 ? (
-            <p className="dashboard-empty">No active venue bookings.</p>
-          ) : (
-            <div className="booking-list">
-              {activeVenues.map(booking => (
-                <div className="booking-row" key={booking._id}>
-                  <div>
-                    <strong>{booking.venue?.venueName}</strong>
-                    <small>{new Date(booking.eventDate).toLocaleDateString()} · {booking.status.replace('_', ' ')}</small>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <strong>{formatPrice(booking.quotation?.estimatedTotal || booking.estimatedPrice)}</strong>
-                    {booking.quotation?.advanceAmount && <div style={{ fontSize: '0.8rem', color: '#666' }}>Advance: {formatPrice(booking.quotation.advanceAmount)}</div>}
-                  </div>
-                </div>
-              ))}
+      {!loading && (
+        <>
+          <section className="row g-3 mb-4">
+            <div className="col-6 col-xl-3">
+              <article className="vv-card p-3 h-100" style={{ borderTop: '3px solid var(--vv-plum)' }}>
+                <span className="small d-block" style={{ color: 'var(--vv-text-muted)' }}>Total Estimated Budget</span>
+                <strong className="fs-3 d-block my-1" style={{ fontFamily: 'var(--vv-font-display)' }}>
+                  {formatPrice(totalEstimate)}
+                </strong>
+                <small style={{ color: 'var(--vv-text-muted)' }}>{quotedCount} formal quotation(s)</small>
+              </article>
             </div>
-          )}
-        </div>
-
-        <div className="panel panel-large">
-          <div className="panel-header"><h2>Catering Estimates</h2><Link to="/user/catering-bookings">Manage</Link></div>
-          {activeCatering.length === 0 ? (
-            <p className="dashboard-empty">No active catering inquiries.</p>
-          ) : (
-            <div className="booking-list">
-              {activeCatering.map(inq => (
-                <div className="booking-row" key={inq._id}>
-                  <div>
-                    <strong>{inq.catering?.companyName}</strong>
-                    <small>For {inq.venue?.venueName} · {inq.status.replace('_', ' ')}</small>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <strong>{formatPrice(inq.quotation?.estimatedTotal || 0)}</strong>
-                    {!inq.quotation && <div style={{ fontSize: '0.8rem', color: '#666' }}>Pending Quote</div>}
-                  </div>
-                </div>
-              ))}
+            <div className="col-6 col-xl-3">
+              <article className="vv-card p-3 h-100" style={{ borderTop: '3px solid var(--vv-rose)' }}>
+                <span className="small d-block" style={{ color: 'var(--vv-text-muted)' }}>Venue Costs</span>
+                <strong className="fs-3 d-block my-1" style={{ fontFamily: 'var(--vv-font-display)' }}>
+                  {formatPrice(venueTotal)}
+                </strong>
+                <small style={{ color: 'var(--vv-text-muted)' }}>{activeVenues.length} active venue(s)</small>
+              </article>
             </div>
-          )}
-        </div>
-      </section>
-    </main>
+            <div className="col-6 col-xl-3">
+              <article className="vv-card p-3 h-100" style={{ borderTop: '3px solid var(--vv-border-sky)' }}>
+                <span className="small d-block" style={{ color: 'var(--vv-text-muted)' }}>Catering Costs</span>
+                <strong className="fs-3 d-block my-1" style={{ fontFamily: 'var(--vv-font-display)' }}>
+                  {formatPrice(cateringTotal)}
+                </strong>
+                <small style={{ color: 'var(--vv-text-muted)' }}>{activeCatering.length} active caterer(s)</small>
+              </article>
+            </div>
+            <div className="col-6 col-xl-3">
+              <article className="vv-card p-3 h-100" style={{ borderTop: '3px solid var(--vv-rose)' }}>
+                <span className="small d-block" style={{ color: 'var(--vv-text-muted)' }}>Decorator Costs</span>
+                <strong className="fs-3 d-block my-1" style={{ fontFamily: 'var(--vv-font-display)' }}>
+                  {formatPrice(decoratorTotal)}
+                </strong>
+                <small style={{ color: 'var(--vv-text-muted)' }}>{activeDecorators.length} active decorator(s)</small>
+              </article>
+            </div>
+          </section>
+
+          <OrnamentalDivider label="Itemized Category Quotations" />
+
+          <div className="row g-4">
+            {/* Venues */}
+            <div className="col-lg-4">
+              <section className="vv-card p-4 h-100">
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                  <h2 className="h5 fw-bold mb-0">Venue Quotations</h2>
+                  <Link to="/user/bookings" className="small fw-semibold text-decoration-none" style={{ color: 'var(--vv-rose-deep)' }}>
+                    Manage →
+                  </Link>
+                </div>
+                {activeVenues.length === 0 ? (
+                  <p className="small mb-0" style={{ color: 'var(--vv-text-muted)' }}>No active venue bookings.</p>
+                ) : (
+                  <div className="d-flex flex-column gap-2">
+                    {activeVenues.map((booking) => {
+                      const amount = booking.quotation?.finalPayableAmount || booking.quotation?.totalEstimatedAmount || booking.quotation?.estimatedTotal || booking.estimatedPrice || 0;
+                      return (
+                        <div className="p-3 rounded-3 vv-surface-soft-pink small" key={booking._id}>
+                          <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <strong>{booking.venueName || booking.venue?.venueName}</strong>
+                            <strong>{amount > 0 ? formatPrice(amount) : 'Pending'}</strong>
+                          </div>
+                          <div className="d-flex justify-content-between align-items-center">
+                            <span style={{ color: 'var(--vv-text-muted)' }}>
+                              {booking.eventDate ? new Date(booking.eventDate).toLocaleDateString('en-IN') : 'TBD'}
+                            </span>
+                            <span className={`vv-status-badge vv-status-${booking.status}`}>{booking.status.replace('_', ' ')}</span>
+                          </div>
+                          {booking.quotation?.advanceAmount > 0 && (
+                            <div className="mt-1" style={{ color: 'var(--vv-text-muted)' }}>
+                              Advance: {formatPrice(booking.quotation.advanceAmount)}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Catering */}
+            <div className="col-lg-4">
+              <section className="vv-card p-4 h-100">
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                  <h2 className="h5 fw-bold mb-0">Catering Quotations</h2>
+                  <Link to="/user/catering-bookings" className="small fw-semibold text-decoration-none" style={{ color: 'var(--vv-sky-deep)' }}>
+                    Manage →
+                  </Link>
+                </div>
+                {activeCatering.length === 0 ? (
+                  <p className="small mb-0" style={{ color: 'var(--vv-text-muted)' }}>No active catering inquiries.</p>
+                ) : (
+                  <div className="d-flex flex-column gap-2">
+                    {activeCatering.map((inq) => (
+                      <Link
+                        to={`/user/catering-bookings/${inq._id}`}
+                        className="p-3 rounded-3 vv-surface-sky small text-decoration-none d-block"
+                        style={{ color: 'var(--vv-text)' }}
+                        key={inq._id}
+                      >
+                        <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+                          <strong>{inq.catering?.companyName || 'Catering Service'}</strong>
+                          <strong>{inq.quotation?.estimatedTotal ? formatPrice(inq.quotation.estimatedTotal) : 'Pending'}</strong>
+                        </div>
+                        <div className="d-flex justify-content-between align-items-center">
+                          <span style={{ color: 'var(--vv-text-muted)' }}>
+                            {inq.totalGuestCount || inq.guestCount} guests
+                          </span>
+                          <span className={`vv-status-badge vv-status-${inq.status}`}>{inq.status.replace('_', ' ')}</span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Decorators */}
+            <div className="col-lg-4">
+              <section className="vv-card p-4 h-100">
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                  <h2 className="h5 fw-bold mb-0">Decorator Quotations</h2>
+                  <Link to="/user/enquiries" className="small fw-semibold text-decoration-none" style={{ color: 'var(--vv-rose-deep)' }}>
+                    Manage →
+                  </Link>
+                </div>
+                {activeDecorators.length === 0 ? (
+                  <p className="small mb-0" style={{ color: 'var(--vv-text-muted)' }}>No active decorator enquiries.</p>
+                ) : (
+                  <div className="d-flex flex-column gap-2">
+                    {activeDecorators.map((inq) => (
+                      <div className="p-3 rounded-3 vv-surface-soft-pink small" key={inq._id}>
+                        <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+                          <strong>{inq.decorator?.businessName || 'Decorator Studio'}</strong>
+                          <strong>{inq.quotation?.estimatedTotal ? formatPrice(inq.quotation.estimatedTotal) : 'Pending'}</strong>
+                        </div>
+                        <div className="d-flex justify-content-between align-items-center">
+                          <span style={{ color: 'var(--vv-text-muted)' }}>{inq.city || 'City TBD'}</span>
+                          <span className={`vv-status-badge vv-status-${inq.status}`}>{inq.status.replace('_', ' ')}</span>
+                        </div>
+                        {inq.quotation?.advanceAmount > 0 && (
+                          <div className="mt-1" style={{ color: 'var(--vv-text-muted)' }}>
+                            Advance: {formatPrice(inq.quotation.advanceAmount)}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          </div>
+        </>
+      )}
+    </UserPortalLayout>
   );
 }

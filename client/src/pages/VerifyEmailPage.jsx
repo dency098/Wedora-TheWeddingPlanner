@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import VivaahLogo from '../components/user/VivaahLogo';
+import { OrnamentalDivider } from '../components/user/VivaahMotifs';
 import api from '../services/api';
+import '../styles/vivaahvow.css';
 
 export default function VerifyEmailPage() {
   const navigate = useNavigate();
@@ -35,9 +38,7 @@ export default function VerifyEmailPage() {
 
     try {
       const endpoint = purpose === 'reset' ? '/auth/reset-password' : '/auth/verify-email';
-      const payload = purpose === 'reset'
-        ? { email, otp, password }
-        : { email, otp };
+      const payload = purpose === 'reset' ? { email, otp, password } : { email, otp };
 
       const response = await api.post(endpoint, payload);
       setMessage(response.data.message);
@@ -58,29 +59,37 @@ export default function VerifyEmailPage() {
       const response = await api.post(endpoint, { email });
       setMessage(response.data.message);
     } catch (apiError) {
-      setError(apiError.response?.data?.message || (purpose === 'reset' ? 'Could not resend reset code.' : 'Could not resend OTP.'));
+      setError(
+        apiError.response?.data?.message ||
+          (purpose === 'reset' ? 'Could not resend reset code.' : 'Could not resend OTP.')
+      );
     }
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <div className="auth-header">
-          <span className="auth-badge">{purpose === 'reset' ? 'Reset password' : 'Verify email'}</span>
-          <h1>{purpose === 'reset' ? 'Use your reset code' : 'Enter the 6-digit OTP'}</h1>
+    <div className="vv-auth">
+      <div className="vv-auth-card">
+        <div className="text-center mb-3">
+          <Link to="/" className="d-inline-flex justify-content-center mb-2 text-decoration-none">
+            <VivaahLogo placement="auth" />
+          </Link>
+          <OrnamentalDivider />
+          <span className="vv-kicker">{purpose === 'reset' ? 'Password Reset' : 'Email Verification'}</span>
+          <h1 className="h2 fw-bold mt-1 mb-1">
+            {purpose === 'reset' ? 'Enter Reset Code' : 'Verify Your Email'}
+          </h1>
+          <p className="small mb-0" style={{ color: 'var(--vv-text-muted)' }}>
+            {purpose === 'reset' ? 'Code sent to:' : 'We sent a 6-digit OTP to:'}{' '}
+            <strong style={{ color: 'var(--vv-text)' }}>{email || 'your email'}</strong>
+          </p>
         </div>
 
-        <p className="verify-email-copy">
-          {purpose === 'reset'
-            ? 'We sent a password reset code to:'
-            : 'We sent a code to:'}{' '}
-          <strong>{email || 'your email'}</strong>
-        </p>
-
-        <form className="auth-form" onSubmit={handleSubmit}>
-          <label>
-            <span>OTP</span>
+        <form className="d-flex flex-column gap-3 mt-4" onSubmit={handleSubmit}>
+          <div>
+            <label htmlFor="verify-otp" className="form-label small fw-semibold">6-Digit OTP</label>
             <input
+              id="verify-otp"
+              className="form-control"
               type="text"
               inputMode="numeric"
               maxLength={6}
@@ -89,48 +98,60 @@ export default function VerifyEmailPage() {
               placeholder="123456"
               required
             />
-          </label>
+          </div>
 
           {purpose === 'reset' && (
             <>
-              <label>
-                <span>New password</span>
+              <div>
+                <label htmlFor="reset-password" className="form-label small fw-semibold">New Password</label>
                 <input
+                  id="reset-password"
+                  className="form-control"
                   type="password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="At least 6 characters"
                   required
                 />
-              </label>
+              </div>
 
-              <label>
-                <span>Confirm password</span>
+              <div>
+                <label htmlFor="reset-confirm" className="form-label small fw-semibold">Confirm Password</label>
                 <input
+                  id="reset-confirm"
+                  className="form-control"
                   type="password"
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
                   placeholder="Confirm your new password"
                   required
                 />
-              </label>
+              </div>
             </>
           )}
 
-          {error && <p className="auth-message error">{error}</p>}
-          {message && <p className="auth-message success">{message}</p>}
+          {error && <div className="alert alert-danger py-2 small mb-0" role="alert">{error}</div>}
+          {message && <div className="alert alert-success py-2 small mb-0" role="status">{message}</div>}
 
-          <button type="submit" className="primary-btn" disabled={isSubmitting}>
-            {isSubmitting ? (purpose === 'reset' ? 'Resetting...' : 'Verifying...') : (purpose === 'reset' ? 'Reset password' : 'Verify OTP')}
+          <button type="submit" className="vv-btn-primary w-100 py-2" disabled={isSubmitting}>
+            {isSubmitting
+              ? purpose === 'reset'
+                ? 'Resetting…'
+                : 'Verifying…'
+              : purpose === 'reset'
+              ? 'Reset Password'
+              : 'Verify OTP'}
           </button>
         </form>
 
-        <button type="button" className="secondary-btn" onClick={handleResendOtp}>
-          {purpose === 'reset' ? 'Resend reset code' : 'Resend OTP'}
+        <button type="button" className="vv-btn-outline w-100 mt-2 py-2" onClick={handleResendOtp}>
+          {purpose === 'reset' ? 'Resend Reset Code' : 'Resend OTP'}
         </button>
 
-        <p className="auth-footer">
-          <Link to="/login">Back to login</Link>
+        <p className="text-center mt-3 mb-0 small">
+          <Link to="/login" className="text-decoration-none fw-semibold" style={{ color: 'var(--vv-rose-deep)' }}>
+            ← Back to Sign In
+          </Link>
         </p>
       </div>
     </div>

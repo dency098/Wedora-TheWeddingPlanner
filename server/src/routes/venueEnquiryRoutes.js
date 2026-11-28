@@ -10,6 +10,9 @@ const {
   requestEnquiryVisit,
   respondToEnquiryVisit,
   confirmEnquiryVisitProposal,
+  payAdvanceDepositVenue,
+  confirmEnquiryBookingVendor,
+  rejectEnquiryBookingVendor,
 } = require('../controllers/venueEnquiryController');
 const { authMiddleware, authorizeRoles } = require('../middleware/authMiddleware');
 
@@ -25,5 +28,15 @@ router.post('/:id/respond', authMiddleware, authorizeRoles('vendor'), respondEnq
 router.post('/:id/visit', authMiddleware, authorizeRoles('user'), requestEnquiryVisit);
 router.patch('/:id/visit-response', authMiddleware, authorizeRoles('vendor'), respondToEnquiryVisit);
 router.patch('/:id/visit-confirmation', authMiddleware, authorizeRoles('user'), confirmEnquiryVisitProposal);
+
+// Booking lifecycle transitions & advance payment
+router.post('/:id/confirm-booking', authMiddleware, authorizeRoles('vendor'), confirmEnquiryBookingVendor);
+router.patch('/:id/confirm-booking', authMiddleware, authorizeRoles('vendor'), confirmEnquiryBookingVendor);
+
+router.post('/:id/reject-booking', authMiddleware, authorizeRoles('vendor'), rejectEnquiryBookingVendor);
+router.patch('/:id/reject-booking', authMiddleware, authorizeRoles('vendor'), rejectEnquiryBookingVendor);
+
+router.post('/:id/pay-advance', authMiddleware, authorizeRoles('user', 'vendor'), payAdvanceDepositVenue);
+router.patch('/:id/pay-advance', authMiddleware, authorizeRoles('user', 'vendor'), payAdvanceDepositVenue);
 
 module.exports = router;

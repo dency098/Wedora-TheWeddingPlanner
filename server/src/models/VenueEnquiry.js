@@ -38,8 +38,10 @@ const responseSchema = new mongoose.Schema(
 
 const eventScheduleItemSchema = new mongoose.Schema(
   {
+    dayNumber: { type: Number, default: 1 },
     eventType: { type: String, required: true },
     eventDate: { type: Date, required: true },
+    timeSlot: { type: String, default: 'Full Day' },
     startTime: { type: String, default: '' },
     endTime: { type: String, default: '' },
     guestCount: { type: Number, required: true, min: 1 },
@@ -55,6 +57,7 @@ const quotationEventBreakdownSchema = new mongoose.Schema(
   {
     eventType: { type: String, default: '' },
     eventDate: { type: Date },
+    timeSlot: { type: String, default: 'Full Day' },
     guestCount: { type: Number, default: 0 },
     charge: { type: Number, default: 0, min: 0 },
     notes: { type: String, default: '' },
@@ -64,7 +67,33 @@ const quotationEventBreakdownSchema = new mongoose.Schema(
 
 const comprehensiveQuotationSchema = new mongoose.Schema(
   {
+    quotationNumber: { type: String, trim: true },
+    quotationDate: { type: Date, default: Date.now },
+    validUntil: { type: Date },
+    selectedEventDates: [
+      {
+        dayNumber: { type: Number },
+        eventType: { type: String },
+        eventDate: { type: Date },
+        timeSlot: { type: String },
+        charge: { type: Number, default: 0 },
+      },
+    ],
     baseVenuePrice: { type: Number, min: 0, default: 0 },
+    additionalCustomizationCharges: { type: Number, min: 0, default: 0 },
+    gstPercentage: { type: Number, min: 0, default: 18 },
+    gstAmount: { type: Number, min: 0, default: 0 },
+    grandTotalAmount: { type: Number, min: 0, default: 0 },
+    advancePercentage: { type: Number, min: 0, max: 100, default: 30 },
+    advanceAmount: { type: Number, min: 0, default: 0 },
+    securityDeposit: { type: Number, min: 0, default: 0 },
+    totalPayableAtBooking: { type: Number, min: 0, default: 0 },
+    discountPercentage: { type: Number, min: 0, max: 100, default: 0 },
+    discountAmount: { type: Number, min: 0, default: 0 },
+    finalPayableAmountAfterDiscount: { type: Number, min: 0, default: 0 },
+    finalPayableAtBookingAfterDiscount: { type: Number, min: 0, default: 0 },
+    paymentTerms: { type: String, trim: true, default: '' },
+    cancellationTerms: { type: String, trim: true, default: '' },
     eventsBreakdown: [quotationEventBreakdownSchema],
     perEventTotal: { type: Number, min: 0, default: 0 },
     additionalServiceCharges: { type: Number, min: 0, default: 0 },
@@ -73,12 +102,9 @@ const comprehensiveQuotationSchema = new mongoose.Schema(
     tax: { type: Number, min: 0, default: 0 },
     subtotal: { type: Number, min: 0, default: 0 },
     discount: { type: Number, min: 0, default: 0 },
-    totalEstimatedAmount: { type: Number, min: 0, required: true },
-    advancePercentage: { type: Number, min: 0, max: 100, default: 30 },
-    advanceAmount: { type: Number, min: 0, default: 0 },
+    totalEstimatedAmount: { type: Number, min: 0, default: 0 },
+    estimatedTotal: { type: Number, min: 0, default: 0 },
     remainingAmount: { type: Number, min: 0, default: 0 },
-    validUntil: { type: Date },
-    paymentTerms: { type: String, trim: true, default: '' },
     vendorNotes: { type: String, trim: true, default: '' },
     termsAndConditions: { type: String, trim: true, default: '' },
     quotationStatus: {
@@ -178,7 +204,16 @@ const venueEnquirySchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    timeSlot: {
+      type: String,
+      default: 'Full Day',
+    },
     numberOfRooms: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    roomsNeeded: {
       type: Number,
       min: 0,
       default: 0,
@@ -201,6 +236,10 @@ const venueEnquirySchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    whatsappNumber: {
+      type: String,
+      default: '',
+    },
     isTest: {
       type: Boolean,
       default: false,
@@ -208,7 +247,21 @@ const venueEnquirySchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'responded', 'quotation_sent', 'accepted', 'revision_requested', 'rejected', 'closed'],
+      enum: [
+        'pending',
+        'responded',
+        'quotation_sent',
+        'accepted',
+        'revision_requested',
+        'rejected',
+        'confirmed',
+        'advance_pending',
+        'advance_paid',
+        'in_progress',
+        'completed',
+        'cancelled',
+        'closed',
+      ],
       default: 'pending',
       index: true,
     },
@@ -224,6 +277,16 @@ const venueEnquirySchema = new mongoose.Schema(
       type: venueVisitSchema,
       default: undefined,
     },
+    advancePaid: { type: Boolean, default: false },
+    advancePaidAmount: { type: Number, default: 0 },
+    advancePaidAt: { type: Date },
+    paymentReference: { type: String, trim: true, default: '' },
+    paymentMethod: { type: String, trim: true, default: '' },
+    bookingId: { type: mongoose.Schema.Types.ObjectId, ref: 'VenueBooking' },
+    vendorRejectionReason: { type: String, trim: true, default: '' },
+    confirmedAt: { type: Date },
+    completedAt: { type: Date },
+    cancelledAt: { type: Date },
   },
   { timestamps: true }
 );

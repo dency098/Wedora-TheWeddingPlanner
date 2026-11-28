@@ -1,0 +1,490 @@
+/* ==========================================================================
+   Wedding Decoration Form — Multi-Step Sections A to N Styling
+   ========================================================================== */
+
+.decorator-multistep-container {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 0 0 1.5rem 0 !important;
+}
+
+/* Stepper Header Card */
+.decorator-stepper-header {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.stepper-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.stepper-title-wrap {
+  flex: 1;
+  min-width: 260px;
+}
+
+.stepper-section-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #FFF3F6;
+  color: #493449;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  margin-bottom: 0.5rem;
+  border: 1px solid #FFCED8;
+}
+
+.stepper-section-title {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0.2rem 0;
+  line-height: 1.3;
+}
+
+.stepper-section-subtitle {
+  font-size: 0.9rem;
+  color: #64748b;
+  margin: 0;
+}
+
+.stepper-metric-wrap {
+  text-align: right;
+  min-width: 140px;
+}
+
+.stepper-step-count {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 0.25rem;
+}
+
+.stepper-percent-pill {
+  display: inline-block;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+}
+
+/* Progress Bar */
+.stepper-progress-track {
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 1.25rem;
+}
+
+.stepper-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #FFCED8, #493449);
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+/* Step Pills (A to N) */
+.stepper-pills-scroll {
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+  scrollbar-width: thin;
+}
+
+.stepper-pills-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.stepper-pills-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.stepper-pill-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.stepper-pill-item:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.stepper-pill-item.active {
+  background: #FFCED8;
+  border-color: #F2B5C2;
+  color: #493449;
+  box-shadow: 0 2px 6px rgba(255, 206, 216, 0.45);
+}
+
+.stepper-pill-item.completed {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.stepper-pill-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.05);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.stepper-pill-item.active .stepper-pill-letter {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.stepper-pill-item.completed .stepper-pill-letter {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.stepper-pill-name {
+  font-size: 0.76rem;
+}
+
+@media (max-width: 768px) {
+  .stepper-pill-name {
+    display: none;
+  }
+  .stepper-pill-item {
+    padding: 0.4rem 0.5rem;
+  }
+}
+
+/* Active Section Content Card */
+.decorator-section-card {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  padding: 1.75rem;
+  margin-bottom: 1.5rem;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  animation: fadeInStep 0.25s ease-out;
+}
+
+@keyframes fadeInStep {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.decorator-section-intro {
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #f1f5f9;
+  width: 100%;
+}
+
+.decorator-section-intro h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 0.25rem;
+}
+
+.decorator-section-intro p {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin: 0;
+}
+
+/* Stepper Navigation Buttons */
+.decorator-stepper-actions {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  padding: 1.25rem 1.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  gap: 1rem;
+  flex-wrap: wrap;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Ensure full width and responsive 2-column grid in Decorator sections */
+.decorator-section-card .venue-form-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 1.25rem !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.decorator-section-card .venue-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.decorator-section-card .venue-form-grid label.form-full {
+  grid-column: 1 / -1 !important;
+}
+
+.decorator-section-card .venue-form-grid input,
+.decorator-section-card .venue-form-grid select,
+.decorator-section-card .venue-form-grid textarea {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  background-color: #ffffff;
+}
+
+.decorator-section-card .venue-form-grid input:focus,
+.decorator-section-card .venue-form-grid select:focus,
+.decorator-section-card .venue-form-grid textarea:focus {
+  border-color: #F2B5C2;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 206, 216, 0.42);
+}
+
+.decorator-section-card .facility-checkbox-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important;
+  gap: 0.75rem !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 768px) {
+  .decorator-section-card .venue-form-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .decorator-section-card .facility-checkbox-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.btn-stepper-prev {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.35rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #493449;
+  background: #ffffff;
+  border: 1px solid #E5D6DF;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-stepper-prev:hover:not(:disabled) {
+  background: #FFF3F6;
+  border-color: #FFCED8;
+  box-shadow: 0 5px 14px rgba(255, 206, 216, 0.35);
+  color: #493449;
+  transform: translateY(-2px);
+}
+
+.btn-stepper-prev:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.btn-stepper-prev:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-stepper-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.65rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #ffffff;
+  background: #493449;
+  border: 1px solid #493449;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 4px 12px rgba(73, 52, 73, 0.16);
+}
+
+.btn-stepper-next:hover {
+  background: #372537;
+  border-color: #FFCED8;
+  box-shadow: 0 6px 18px rgba(255, 206, 216, 0.45);
+  transform: translateY(-2px);
+}
+
+.btn-stepper-next:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.btn-stepper-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 2rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #ffffff;
+  background: #10b981;
+  border: 1px solid #059669;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background-color 220ms ease,
+    box-shadow 240ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+}
+
+.btn-stepper-submit:hover:not(:disabled) {
+  background: #059669;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.38);
+  transform: translateY(-2px);
+}
+
+.btn-stepper-submit:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.btn-stepper-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Section N Summary Card */
+.decorator-summary-box {
+  background: #FFFBFD;
+  border: 1px solid #EFE8ED;
+  border-radius: 10px;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.summary-heading {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #493449;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.summary-item {
+  background: #ffffff;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #EFE8ED;
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms ease,
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.summary-item:hover {
+  transform: translateY(-4px);
+  border-color: #FFCED8;
+  box-shadow: 0 10px 24px rgba(73, 52, 73, 0.08), 0 4px 14px rgba(255, 206, 216, 0.25);
+}
+
+.summary-label {
+  font-size: 0.75rem;
+  color: #64748b;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 0.2rem;
+}
+
+.summary-val {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+/* Error Alert inside Stepper */
+.stepper-alert-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  padding: 0.85rem 1.15rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
