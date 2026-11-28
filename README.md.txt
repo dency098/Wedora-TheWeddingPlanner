@@ -93,3 +93,20 @@ Configure your environment variables and MongoDB connection before running the a
 GitHub: https://github.com/dency098
 
 Project: Wedora – Wedding Planning & Management Platform
+
+## Application Screenshots
+
+### 1. Homepage
+![Wedora Homepage](screenshot/index.png)
+
+### 2. Homepage
+![User Dashboard](screenshot/user-dashboard.png)
+
+### 3. Vendor Dashboard
+![Vendor Dashboard](screenshot/vendor-dashboard.png)
+
+### 4. Admin Dashboard
+![Admin Dashboard](screenshot/quotation.png)
+
+### 5. Venue Details
+![Venue Details](screenshot/venue-detail.png)
