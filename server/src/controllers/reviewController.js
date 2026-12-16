@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Review = require('../models/Review');
 const VenueBooking = require('../models/VenueBooking');
 const CateringInquiry = require('../models/CateringInquiry');
+const { notifyReviewEvent } = require('../utils/notificationEmailService');
 
 const respondError = (res, status, message) => res.status(status).json({ success: false, message });
 const isObjectId = (value) => mongoose.isValidObjectId(value);
@@ -45,6 +46,13 @@ const createReview = async (req, res, next) => {
       rating,
       feedback: feedback.trim(),
       verifiedBooking: true,
+    });
+
+    await notifyReviewEvent({
+      action: 'submitted',
+      review,
+      customerRef: req.user.id,
+      vendorRef: vendorId,
     });
 
     return res.status(201).json({ success: true, message: 'Review submitted successfully.', data: review });

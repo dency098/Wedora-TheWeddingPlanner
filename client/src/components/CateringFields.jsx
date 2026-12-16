@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import VenueImage from './VenueImage';
+import CateringImage from './CateringImage';
 import { uploadFileToServer } from '../services/uploadService';
 import PdfPreviewModal from './PdfPreviewModal';
 
@@ -125,13 +125,19 @@ export default function CateringFields({
   };
 
   const handlePolicyChecklistChange = (policyKey, checked) => {
-    setForm((prev) => ({
-      ...prev,
-      policiesChecklist: {
-        ...(prev.policiesChecklist || {}),
-        [policyKey]: checked,
-      },
-    }));
+    setForm((prev) => {
+      const currentChecklist =
+        prev.policiesChecklist && typeof prev.policiesChecklist === 'object' && !Array.isArray(prev.policiesChecklist)
+          ? prev.policiesChecklist
+          : {};
+      return {
+        ...prev,
+        policiesChecklist: {
+          ...currentChecklist,
+          [policyKey]: checked,
+        },
+      };
+    });
   };
 
   const toggleArrayItem = (arrayName, item) => {
@@ -958,7 +964,7 @@ export default function CateringFields({
         <div className="venue-form-grid">
           <label className="form-full">
             Cover Image URL
-            <input name="coverImage" type="url" value={form.coverImage || ''} onChange={handleChange} placeholder="https://..." />
+            <input name="coverImage" type="text" value={form.coverImage || ''} onChange={handleChange} placeholder="https://... or /uploads/demo/..." />
           </label>
           <label>
             Upload Cover Image
@@ -973,7 +979,24 @@ export default function CateringFields({
         {(coverPreview || form.coverImage) && (
           <div className="upload-preview" style={{ marginTop: '15px' }}>
             <p>Cover Preview</p>
-            <VenueImage src={coverPreview || form.coverImage} alt="Catering cover preview" />
+            <CateringImage
+              className="catering-detail-image"
+              src={coverPreview || form.coverImage}
+              alt="Catering cover preview"
+            />
+          </div>
+        )}
+        {((Array.isArray(form.gallery) && form.gallery.length > 0) || galleryPreviews.length > 0) && (
+          <div className="upload-gallery-preview mt-3">
+            <p>Gallery Preview</p>
+            <div className="catering-gallery-preview">
+              {(Array.isArray(form.gallery) ? form.gallery : []).map((image) => (
+                <CateringImage key={image} src={image} alt="Catering service gallery" />
+              ))}
+              {galleryPreviews.map((image) => (
+                <CateringImage key={image} src={image} alt="New catering service gallery" />
+              ))}
+            </div>
           </div>
         )}
       </section>

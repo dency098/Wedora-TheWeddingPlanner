@@ -12,6 +12,7 @@ Set the following in `server/.env`:
 - `CLOUDINARY_API_KEY`
 - `CLOUDINARY_API_SECRET`
 - `CLOUDINARY_UPLOAD_PRESET` — a **signed** Cloudinary upload preset configured for images, with an 8 MB maximum file size and JPG/PNG/WebP allowed formats.
+- `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` — Razorpay API credentials used to create advance-payment orders and verify/capture payments on the server. Add your Razorpay **test-mode** values to `server/.env`, keep the secret only on the server, and restart the backend after changing them.
 
 The upload-signature route is vendor-authenticated. The API secret stays on the server; the browser uploads selected images directly to Cloudinary. Venue records store only the resulting secure URLs.
 
@@ -64,14 +65,16 @@ The client Vite proxy defaults to `http://localhost:5001`. For a different local
 | `PATCH` | `/api/notifications/:id/read` | Owning notification recipient |
 | `PATCH` | `/api/notifications/read-all` | Authenticated current account |
 | `POST` | `/api/uploads/venue-signature` | Vendor |
+| `POST` | `/api/payments/:serviceType/:id/order` | User; creates/reuses an accepted quotation's advance order (`venue`, `catering`, or `decorator`) |
+| `POST` | `/api/payments/:serviceType/:id/verify` | User; verifies the Razorpay signature and captured payment before updating booking state |
 
 ### Booking lifecycle and quotations
 
 New booking requests begin as `pending`. The quotation flow is `pending` → `quotation_sent` → `confirmed`, with user rejection moving the booking to `rejected`. Existing `accepted` bookings remain supported as legacy confirmed reservations. Pending requests can be rejected or cancelled; quotation-sent bookings can be accepted, rejected, or cancelled; confirmed bookings can be cancelled or completed. Completed, rejected, and cancelled bookings are terminal.
 
-The quotation is embedded in its `VenueBooking` and records the numeric base price, extras, explanation, vendor message, advance percentage, server-computed total/advance/remaining amounts, quotation status, and timestamps. Amounts are calculated to two decimal places on the server; client previews are informational only.
+The quotation is embedded in its `VenueBooking` and records the numeric base price, extras, explanation, vendor message, advance percentage, server-computed total/advance/remaining amounts, quotation status, and timestamps. Amounts are calculated to two decimal places on the server; client previews are informational only. Venue, Catering, and Decoration advances are paid through Razorpay only after the user accepts the quotation. In Test Mode, gateway orders are capped at ₹15,000; the quotation's actual advance is not changed. Live Mode charges the full quoted advance. The server verifies the order/payment amount, currency, captured state, and Razorpay signature before marking the enquiry and any linked booking as paid. Venue advance payment does not include the separate security deposit.
 
-User, owning vendor, and admin cancellations require a reason and persist the actor and timestamp. The venue's cancellation policy is displayed during confirmation; no refund is calculated because there is no payment/refund system. Admins can mark a confirmed booking completed only on or after its event date. Lifecycle events and account-scoped database notifications are stored with the booking and notification collections respectively.
+User, owning vendor, and admin cancellations require a reason and persist the actor and timestamp. The venue's cancellation policy is displayed during confirmation; refunds are not automatically calculated or issued, and a refund workflow is not part of this module. Admins can mark a confirmed booking completed only on or after its event date. Lifecycle events and account-scoped database notifications are stored with the booking and notification collections respectively.
 
 Venue comparison selections are stored in browser local storage as venue IDs only, capped at three; no authentication data is stored there. Comparisons use public venue API records. Ratings/reviews and vendor statistics are omitted because those models/data are not present.
 

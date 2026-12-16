@@ -933,7 +933,10 @@
    ========================================================================== */
 .vv-portal {
   display: flex;
-  min-height: 100vh;
+  width: 100%;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
   background-color: #FFFFFF;
 }
 
@@ -945,8 +948,10 @@
   display: flex;
   flex-direction: column;
   position: sticky;
+  align-self: flex-start;
   top: 0;
   height: 100vh;
+  flex: 0 0 var(--vv-sidebar-width);
   z-index: 1040;
   transition: transform 220ms ease;
 }
@@ -1055,6 +1060,11 @@
   font-weight: 600;
 }
 
+.vv-booking-card--confirmed {
+  border-color: rgba(73, 52, 73, 0.35) !important;
+  box-shadow: inset 3px 0 0 var(--vv-rose-deep), 0 8px 24px rgba(73, 52, 73, 0.07);
+}
+
 .vv-sidebar-link--logout {
   color: #F6CAD6;
 }
@@ -1076,9 +1086,12 @@
 .vv-portal-main {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  height: 100vh;
   display: flex;
   flex-direction: column;
   background-color: #FFFFFF;
+  overflow: hidden;
 }
 
 .vv-portal-topbar {
@@ -1092,12 +1105,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex: 0 0 auto;
 }
 
 .vv-portal-content {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 1.75rem 1.85rem 3.25rem;
   background-color: #FFFFFF;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .vv-sidebar-backdrop {

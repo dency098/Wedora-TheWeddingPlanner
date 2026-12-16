@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import UserPortalLayout from '../components/user/UserPortalLayout';
 import WedoraPageBanner from '../components/user/WedoraPageBanner';
 import {
+  confirmVenueVisitInterest,
   confirmVenueVisitProposal,
   getUserVenueEnquiries,
   requestVenueVisit,
@@ -95,11 +96,28 @@ export default function UserVenueVisitsPage() {
     }
   };
 
-  const eligibleForVisit = enquiries.filter((item) => !item.isBookingRecord && item.quotation?.quotationStatus === 'accepted');
+  const handleConfirmInterest = async (enquiryId, action = 'liked') => {
+    setWorking(`interest-${enquiryId}`);
+    setError('');
+    setNotice('');
+    try {
+      const res = await confirmVenueVisitInterest(enquiryId, { action });
+      setNotice(res.message || 'Visit confirmation recorded.');
+      await loadVisits();
+    } catch (apiError) {
+      setError(apiError.response?.data?.message || 'Could not confirm post-visit interest.');
+    } finally {
+      setWorking('');
+    }
+  };
+
+  const eligibleForVisit = enquiries.filter(
+    (item) => !item.isBookingRecord && (item.visit?.requested || !['cancelled', 'rejected', 'closed'].includes(item.status))
+  );
 
   return (
     <UserPortalLayout pageTitle="Venue Visit Requests">
-      <WedoraPageBanner
+        <WedoraPageBanner
         insideContainer
         theme="location"
         tone="blue"
@@ -107,7 +125,7 @@ export default function UserVenueVisitsPage() {
         imageAlt="Indian wedding mandap venue"
         kicker="Site Walkthroughs"
         title="Venue Visit Requests"
-        subtitle="Schedule in-person venue visits and confirm proposed walkthrough timings once a quotation is accepted."
+        subtitle="Schedule in-person venue visits, confirm walkthrough timings, and confirm post-visit interest before receiving your final quotation."
         actions={
           <Link to="/user/bookings" className="vv-btn-outline btn-sm">← Back to My Bookings</Link>
         }
@@ -134,7 +152,9 @@ export default function UserVenueVisitsPage() {
               <article className="vv-card p-4">
                 <div className="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                   <div>
-                    <span className="vv-kicker">Approved Quotation</span>
+                    <span className="vv-kicker">
+                      {enquiry.visit?.userInterestConfirmed ? 'Visit Liked · Ready for Quotation' : 'Venue Enquiry'}
+                    </span>
                     <h2 className="h4 fw-bold mt-1 mb-0">{enquiry.venueName || enquiry.venue?.venueName}</h2>
                     <small style={{ color: 'var(--vv-text-muted)' }}>
                       {enquiry.city || enquiry.venue?.city} · {enquiry.vendor?.businessName || enquiry.vendor?.name || 'Venue Partner'}
@@ -179,8 +199,29 @@ export default function UserVenueVisitsPage() {
                         disabled={working === `confirm-${enquiry._id}`}
                         onClick={() => handleConfirmProposal(enquiry._id)}
                       >
-                        {working === `confirm-${enquiry._id}` ? 'Confirming…' : '✓ Confirm Proposed Visit Time'}
+                        {working === `confirm-${enquiry._id}` ? 'Confirming…' : 'Confirm Proposed Visit Time'}
                       </button>
+                    )}
+
+                    {enquiry.visit.status === 'accepted' && !enquiry.visit.userInterestConfirmed && (
+                      <div className="d-flex gap-2 flex-wrap mt-3">
+                        <button
+                          type="button"
+                          className="vv-btn-primary btn-sm"
+                          disabled={working === `interest-${enquiry._id}`}
+                          onClick={() => handleConfirmInterest(enquiry._id, 'liked')}
+                        >
+                          {working === `interest-${enquiry._id}` ? 'Saving…' : 'Venue Liked / Confirm Interest'}
+                        </button>
+                        <button
+                          type="button"
+                          className="vv-btn-danger-outline btn-sm"
+                          disabled={working === `interest-${enquiry._id}`}
+                          onClick={() => handleConfirmInterest(enquiry._id, 'not_interested')}
+                        >
+                          Not Interested
+                        </button>
+                      </div>
                     )}
 
                     {enquiry.visit.status === 'rejected' && (

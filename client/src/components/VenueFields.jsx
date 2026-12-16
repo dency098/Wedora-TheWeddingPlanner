@@ -63,7 +63,7 @@ export default function VenueFields({
 
   const toggleAvailableSpace = (space) => {
     setForm((prev) => {
-      const current = prev.availableSpaces || [];
+      const current = Array.isArray(prev.availableSpaces) ? prev.availableSpaces : [];
       const updated = current.includes(space)
         ? current.filter((item) => item !== space)
         : [...current, space];
@@ -72,13 +72,19 @@ export default function VenueFields({
   };
 
   const toggleGeneralAmenity = (key) => {
-    setForm((prev) => ({
-      ...prev,
-      generalAmenities: {
-        ...(prev.generalAmenities || {}),
-        [key]: !prev.generalAmenities?.[key],
-      },
-    }));
+    setForm((prev) => {
+      const currentAmenities =
+        prev.generalAmenities && typeof prev.generalAmenities === 'object' && !Array.isArray(prev.generalAmenities)
+          ? prev.generalAmenities
+          : {};
+      return {
+        ...prev,
+        generalAmenities: {
+          ...currentAmenities,
+          [key]: !currentAmenities[key],
+        },
+      };
+    });
   };
 
   const addBlockedDate = () => {
@@ -403,7 +409,7 @@ export default function VenueFields({
           </label>
           <div className="facility-checkbox-grid">
             {AVAILABLE_SPACES_OPTIONS.map((space) => {
-              const isChecked = form.availableSpaces?.includes(space);
+              const isChecked = Array.isArray(form.availableSpaces) && form.availableSpaces.includes(space);
               return (
                 <label key={space} className={`facility-checkbox ${isChecked ? 'checked' : ''}`}>
                   <input
@@ -772,11 +778,11 @@ export default function VenueFields({
               <div>
                 <small style={{ display: 'block', marginBottom: '4px', color: '#64748b' }}>Or Image URL:</small>
                 <input
-                  type="url"
+                  type="text"
                   name="coverImage"
                   value={form.coverImage || ''}
                   onChange={handleChange}
-                  placeholder="https://..."
+                  placeholder="https://... or /uploads/demo/..."
                 />
               </div>
             </div>

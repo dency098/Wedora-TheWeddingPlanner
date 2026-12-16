@@ -29,7 +29,9 @@
 
   font-family: var(--adminkit-font);
   background-color: var(--adminkit-body-bg);
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
   color: #495057;
   font-size: 0.875rem;
   line-height: 1.5;
@@ -57,21 +59,26 @@
 .adminkit-dashboard .wrapper {
   display: flex;
   width: 100%;
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
   align-items: stretch;
   position: relative;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 /* Sidebar */
 .adminkit-dashboard .sidebar {
   min-width: var(--adminkit-sidebar-width);
   max-width: var(--adminkit-sidebar-width);
+  height: 100vh;
+  flex: 0 0 var(--adminkit-sidebar-width);
   background: var(--adminkit-sidebar-bg);
   color: var(--adminkit-sidebar-color);
   transition: var(--adminkit-transition);
   display: flex;
   flex-direction: column;
+  position: sticky;
+  top: 0;
   z-index: 1020;
 }
 
@@ -324,11 +331,12 @@
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
   transition: var(--adminkit-transition);
   background: var(--adminkit-body-bg);
   flex-direction: column;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 /* Navbar */
@@ -604,12 +612,16 @@
 
 /* Content Area */
 .adminkit-dashboard .content {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 1.75rem 2rem;
   width: 100%;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .adminkit-dashboard .content-container {
@@ -756,6 +768,447 @@
   justify-content: center;
   flex-shrink: 0;
   transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.adminkit-dashboard .advance-payment-record {
+  border-color: #e5d6df !important;
+  background: #fffafc;
+  color: #493449;
+}
+
+.adminkit-dashboard .vendor-pipeline-stage {
+  min-height: 70px;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #e8dce4;
+  border-left: 3px solid var(--adminkit-pink-border);
+  border-radius: 10px;
+  background: #fffdfd;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.adminkit-dashboard .vendor-pipeline-label {
+  color: #6c5a68;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.adminkit-dashboard .vendor-pipeline-count {
+  color: var(--adminkit-primary);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-top: 0.1rem;
+}
+
+.adminkit-dashboard .vendor-pipeline-status {
+  color: var(--adminkit-primary);
+  background: var(--adminkit-primary-light);
+  border: 1px solid #ead8e1;
+  border-radius: 999px;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.62rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.adminkit-dashboard .vendor-pipeline-link {
+  color: var(--adminkit-primary);
+  border: 1px solid #e5d6df;
+  border-radius: 6px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.adminkit-dashboard .vendor-pipeline-link:hover {
+  background: var(--adminkit-primary-light);
+  color: var(--adminkit-primary-dark);
+}
+
+.adminkit-dashboard .vendor-pipeline-grid {
+  margin-bottom: 0;
+}
+
+.adminkit-dashboard .vendor-pipeline-grid > [class*="col-"] {
+  padding-bottom: 0;
+}
+
+.adminkit-dashboard .vendor-recent-enquiries .vendor-enquiry-filters {
+  flex-wrap: wrap;
+}
+
+.adminkit-dashboard .vendor-enquiry-filter {
+  color: var(--adminkit-primary);
+  background: #fff;
+  border: 1px solid #e5d6df;
+  font-weight: 600;
+}
+
+.adminkit-dashboard .vendor-enquiry-filter:hover,
+.adminkit-dashboard .vendor-enquiry-filter.active {
+  color: #fff;
+  background: var(--adminkit-primary);
+  border-color: var(--adminkit-primary);
+}
+
+.adminkit-dashboard .vendor-manage-enquiries,
+.adminkit-dashboard .vendor-respond-button {
+  color: var(--adminkit-primary);
+  background: #fff;
+  border: 1px solid #e5d6df;
+}
+
+.adminkit-dashboard .vendor-manage-enquiries:hover,
+.adminkit-dashboard .vendor-respond-button:hover {
+  color: var(--adminkit-primary-dark);
+  background: var(--adminkit-primary-light);
+  border-color: var(--adminkit-pink-border);
+}
+
+.adminkit-dashboard .vendor-recent-enquiries .vendor-service-badge {
+  margin-top: 0.2rem;
+  color: var(--adminkit-primary);
+  background: var(--adminkit-primary-light);
+  border: 1px solid #ead8e1;
+  font-weight: 600;
+}
+
+.adminkit-dashboard .vendor-recent-enquiries .badge-pending,
+.adminkit-dashboard .vendor-recent-enquiries .badge-quotation_sent,
+.adminkit-dashboard .vendor-recent-enquiries .badge-confirmed,
+.adminkit-dashboard .vendor-recent-enquiries .badge-approved,
+.adminkit-dashboard .vendor-recent-enquiries .badge-completed,
+.adminkit-dashboard .vendor-recent-enquiries .badge-rejected,
+.adminkit-dashboard .vendor-recent-enquiries .badge-cancelled {
+  color: var(--adminkit-primary);
+  background: #f8f3f6;
+  border: 1px solid #ead8e1;
+}
+
+.adminkit-dashboard .vendor-recent-enquiries .table td .badge:not(.vendor-service-badge) {
+  color: var(--adminkit-primary);
+  background: #f8f3f6;
+  border: 1px solid #ead8e1;
+}
+
+.adminkit-dashboard .vendor-quick-action {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #e8dce4;
+  border-radius: 8px;
+  color: var(--adminkit-primary);
+  background: #fff;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.adminkit-dashboard .vendor-quick-action span {
+  color: #776b75;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.adminkit-dashboard .vendor-quick-action:hover {
+  color: var(--adminkit-primary-dark);
+  background: var(--adminkit-primary-light);
+  border-color: var(--adminkit-pink-border);
+}
+
+.adminkit-dashboard .vendor-quick-action-primary {
+  color: #fff;
+  background: var(--adminkit-primary);
+  border-color: var(--adminkit-primary);
+}
+
+.adminkit-dashboard .vendor-quick-action-primary span,
+.adminkit-dashboard .vendor-quick-action-primary:hover {
+  color: #fff;
+}
+
+.adminkit-dashboard .vendor-quick-action-primary:hover {
+  background: var(--adminkit-primary-dark);
+  border-color: var(--adminkit-primary-dark);
+}
+
+.adminkit-dashboard .vendor-quotation-modal {
+  border: 1px solid #e5d6df !important;
+  background: #fff;
+  color: #493449;
+}
+
+.adminkit-dashboard .vendor-quotation-modal .bg-light {
+  background: #fffbfd !important;
+  border-color: #e8dce4 !important;
+}
+
+.adminkit-dashboard .vendor-quotation-modal .bg-primary-subtle,
+.adminkit-dashboard .vendor-quotation-modal .bg-success-subtle {
+  background: #f8eff3 !important;
+}
+
+.adminkit-dashboard .vendor-quotation-modal .text-primary,
+.adminkit-dashboard .vendor-quotation-modal .text-success,
+.adminkit-dashboard .vendor-quotation-modal .text-success-emphasis {
+  color: var(--adminkit-primary) !important;
+}
+
+.adminkit-dashboard .vendor-quotation-modal .text-danger {
+  color: #8d5367 !important;
+}
+
+.adminkit-dashboard .vendor-quotation-modal .border-success,
+.adminkit-dashboard .vendor-quotation-modal .border-primary {
+  border-color: #e5d6df !important;
+}
+
+.adminkit-dashboard .vendor-quotation-modal .alert-info {
+  color: #493449;
+  background: #f8eff3;
+  border-color: #e5d6df;
+}
+
+.adminkit-dashboard .vendor-quotation-modal .btn-success,
+.adminkit-dashboard .vendor-quotation-modal .btn-primary {
+  color: #fff;
+  background: var(--adminkit-primary);
+  border-color: var(--adminkit-primary);
+}
+
+.adminkit-dashboard .vendor-quotation-modal .btn-success:hover,
+.adminkit-dashboard .vendor-quotation-modal .btn-primary:hover {
+  background: var(--adminkit-primary-dark);
+  border-color: var(--adminkit-primary-dark);
+}
+
+.adminkit-dashboard .vendor-catering-quote {
+  color: #493449;
+  border-color: #e5d6df !important;
+  box-shadow: 0 4px 16px rgba(73, 52, 73, 0.04);
+}
+
+.adminkit-dashboard .vendor-catering-quote-badge {
+  background: var(--adminkit-primary);
+}
+
+.adminkit-dashboard .vendor-catering-quote .btn-outline-primary {
+  color: var(--adminkit-primary);
+  border-color: #d9c4ce;
+}
+
+.adminkit-dashboard .vendor-catering-quote .btn-outline-primary:hover {
+  color: #fff;
+  background: var(--adminkit-primary);
+  border-color: var(--adminkit-primary);
+}
+
+.adminkit-dashboard .vendor-catering-quote-total {
+  color: #493449;
+  background: #fffbfd;
+  border: 1px solid #e5d6df;
+}
+
+.adminkit-dashboard .vendor-catering-quote-request {
+  color: var(--adminkit-primary);
+  background: #f8eff3;
+  border-color: #e5d6df;
+}
+
+.adminkit-dashboard .vendor-catering-quote-total-final,
+.adminkit-dashboard .vendor-catering-quote-advance {
+  color: var(--adminkit-primary);
+}
+
+.adminkit-dashboard .vendor-catering-quote-submit {
+  color: #fff !important;
+  background: var(--adminkit-primary) !important;
+  border-color: var(--adminkit-primary) !important;
+}
+
+.adminkit-dashboard .vendor-catering-quote-submit:hover:not(:disabled) {
+  background: var(--adminkit-primary-dark) !important;
+  border-color: var(--adminkit-primary-dark) !important;
+}
+
+.adminkit-dashboard .admin-inquiry-list {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.adminkit-dashboard .admin-inquiry-card {
+  min-width: 0;
+  padding: 1.15rem 1.25rem;
+  border: 1px solid #e8dce4;
+  border-left: 3px solid var(--adminkit-pink-border);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(73, 52, 73, 0.035);
+}
+
+.adminkit-dashboard .admin-inquiry-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid #f0e8ed;
+}
+
+.adminkit-dashboard .admin-inquiry-eyebrow,
+.adminkit-dashboard .admin-inquiry-label {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: #766b75;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.adminkit-dashboard .admin-inquiry-customer {
+  margin: 0;
+  color: #343039;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.adminkit-dashboard .admin-inquiry-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.25rem;
+  color: #6c757d;
+  font-size: 0.8rem;
+}
+
+.adminkit-dashboard .admin-inquiry-card-header > .badge {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 0.45rem 0.7rem;
+  color: var(--adminkit-primary);
+  background: #f8eff3;
+  border: 1px solid #ead8e1;
+}
+
+.adminkit-dashboard .admin-inquiry-vendor,
+.adminkit-dashboard .admin-inquiry-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem 1.2rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid #f0e8ed;
+}
+
+.adminkit-dashboard .admin-inquiry-details {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.adminkit-dashboard .admin-inquiry-vendor strong,
+.adminkit-dashboard .admin-inquiry-details strong {
+  display: block;
+  color: #343039;
+  font-size: 0.84rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.adminkit-dashboard .admin-inquiry-appointment {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  margin-top: 0.8rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #e8dce4;
+  border-radius: 7px;
+  color: #493449;
+  background: #fffbfd;
+  font-size: 0.8rem;
+}
+
+.adminkit-dashboard .admin-inquiry-reminder-badge,
+.adminkit-dashboard .admin-inquiry-deposit-badge {
+  color: var(--adminkit-primary) !important;
+  background: #f8eff3 !important;
+  border: 1px solid #ead8e1;
+}
+
+.adminkit-dashboard .admin-inquiry-financial {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.9rem;
+}
+
+.adminkit-dashboard .admin-inquiry-financial-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  min-width: 0;
+}
+
+.adminkit-dashboard .admin-inquiry-financial-summary > .admin-inquiry-label {
+  flex-basis: 100%;
+}
+
+.adminkit-dashboard .admin-inquiry-total {
+  color: var(--adminkit-primary);
+  font-size: 1rem;
+}
+
+.adminkit-dashboard .admin-inquiry-breakdown {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .adminkit-dashboard .admin-inquiry-list {
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .adminkit-dashboard .admin-inquiry-card {
+    padding: 0.9rem;
+  }
+
+  .adminkit-dashboard .admin-inquiry-vendor,
+  .adminkit-dashboard .admin-inquiry-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  .adminkit-dashboard .admin-inquiry-financial {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .adminkit-dashboard .admin-inquiry-breakdown {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 479.98px) {
+  .adminkit-dashboard .admin-inquiry-vendor,
+  .adminkit-dashboard .admin-inquiry-details {
+    grid-template-columns: 1fr;
+  }
+
+  .adminkit-dashboard .admin-inquiry-card-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 
 .adminkit-dashboard .stat-card:hover .stat-icon-circle {
@@ -1293,4 +1746,1159 @@
 
 .adminkit-dashboard .footer a:hover {
   color: var(--adminkit-primary);
+}
+
+/* ==========================================================================
+   Formative Admin Panel Enhancements (Overview, Toolbars, Analytics, Modals)
+   ========================================================================== */
+
+.adminkit-dashboard .admin-hero-banner {
+  background: linear-gradient(135deg, #493449 0%, #614161 60%, #734c6c 100%);
+  color: #ffffff;
+  border-radius: 14px;
+  padding: 1.8rem 2rem;
+  margin-bottom: 1.9rem;
+  box-shadow: 0 10px 28px rgba(73, 52, 73, 0.16);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+
+.adminkit-dashboard .admin-hero-banner h1 {
+  color: #ffffff !important;
+  font-size: 1.55rem;
+  font-weight: 700;
+  margin: 0 0 0.25rem;
+}
+
+.adminkit-dashboard .admin-hero-banner p {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.adminkit-dashboard .admin-hero-kicker {
+  display: inline-block;
+  background: rgba(255, 206, 216, 0.2);
+  color: #FFCED8;
+  border: 1px solid rgba(255, 206, 216, 0.35);
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+
+.adminkit-dashboard .admin-pending-banner {
+  background: linear-gradient(135deg, #FFF7ED 0%, #FFFBEB 100%);
+  border: 1px solid #FDE68A;
+  border-left: 4px solid #F59E0B;
+  border-radius: 12px;
+  padding: 0.95rem 1.25rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.adminkit-dashboard .admin-kpi-5grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 1.9rem;
+}
+
+.adminkit-dashboard .admin-kpi-5grid .stat-card {
+  margin-bottom: 0;
+  height: 100%;
+}
+
+.adminkit-dashboard .admin-overview .card-header {
+  padding: 1.1rem 1.5rem;
+}
+
+.adminkit-dashboard .admin-overview > .row .card-body:not(.p-0) {
+  padding: 1.5rem;
+}
+
+.adminkit-dashboard .admin-overview .stat-icon-circle {
+  display: none;
+}
+
+@media (max-width: 1399.98px) {
+  .adminkit-dashboard .admin-kpi-5grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767.98px) {
+  .adminkit-dashboard .admin-kpi-5grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 479.98px) {
+  .adminkit-dashboard .admin-kpi-5grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Search & Filter Toolbar */
+.adminkit-dashboard .admin-toolbar-card {
+  background: #ffffff;
+  border: 1px solid #EFE8ED;
+  border-radius: 12px;
+  padding: 0.85rem 1.1rem;
+  margin-bottom: 1.25rem;
+  box-shadow: var(--adminkit-card-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.adminkit-dashboard .admin-search-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  flex: 1 1 280px;
+  justify-content: flex-end;
+}
+
+.adminkit-dashboard .admin-search-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 220px;
+  max-width: 340px;
+}
+
+.adminkit-dashboard .admin-search-input-wrap svg {
+  position: absolute;
+  left: 0.75rem;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.adminkit-dashboard .admin-search-input-wrap input {
+  padding-left: 2.2rem !important;
+  border-radius: 8px;
+  border: 1px solid #E5D6DF;
+  font-size: 0.85rem;
+}
+
+/* Category Pills */
+.adminkit-dashboard .admin-category-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.adminkit-dashboard .admin-category-pill.pill-venue,
+.adminkit-dashboard .admin-category-pill.pill-Venue {
+  background: #FEF3C7;
+  color: #92400E;
+}
+
+.adminkit-dashboard .admin-category-pill.pill-catering,
+.adminkit-dashboard .admin-category-pill.pill-Catering {
+  background: #D1FAE5;
+  color: #065F46;
+}
+
+.adminkit-dashboard .admin-category-pill.pill-decorator,
+.adminkit-dashboard .admin-category-pill.pill-Decorator {
+  background: #F3E8FF;
+  color: #6B21A8;
+}
+
+/* Formative Progress Bars in Admin Overview */
+.adminkit-dashboard .admin-metric-bar-row {
+  margin-bottom: 1rem;
+}
+
+.adminkit-dashboard .admin-metric-bar-row:last-child {
+  margin-bottom: 0;
+}
+
+.adminkit-dashboard .admin-metric-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.84rem;
+  margin-bottom: 0.35rem;
+}
+
+.adminkit-dashboard .admin-progress-track {
+  height: 10px;
+  background: #F3EAEF;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+}
+
+.adminkit-dashboard .admin-progress-seg-approved {
+  background: #1cbb8c;
+  height: 100%;
+  transition: width 350ms ease;
+}
+
+.adminkit-dashboard .admin-progress-seg-pending {
+  background: #fcb92c;
+  height: 100%;
+  transition: width 350ms ease;
+}
+
+.adminkit-dashboard .admin-progress-seg-other {
+  background: #cbd5e1;
+  height: 100%;
+  transition: width 350ms ease;
+}
+
+.adminkit-dashboard .admin-city-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.85rem;
+  background: #FFFBFD;
+  border: 1px solid #EFE8ED;
+  border-radius: 10px;
+  font-size: 0.84rem;
+}
+
+/* Unified Moderation Modal */
+.adminkit-dashboard .admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  background: rgba(29, 18, 29, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.adminkit-dashboard .admin-modal-card {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid #EFE8ED;
+  box-shadow: 0 24px 60px rgba(31, 18, 31, 0.25);
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.adminkit-dashboard .admin-modal-card.admin-modal-lg {
+  max-width: 720px;
+}
+
+.adminkit-dashboard .admin-modal-head {
+  padding: 1rem 1.35rem;
+  background: #493449;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.adminkit-dashboard .admin-modal-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #ffffff !important;
+}
+
+.adminkit-dashboard .admin-modal-body {
+  padding: 1.25rem 1.35rem;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+.adminkit-dashboard .admin-modal-foot {
+  padding: 0.85rem 1.35rem;
+  background: #FAF8FA;
+  border-top: 1px solid #EFE8ED;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+/* Responsive Admin Moderation Cards */
+@media (max-width: 767.98px) {
+  .adminkit-dashboard .admin-venue-row,
+  .adminkit-dashboard .admin-booking-row {
+    grid-template-columns: 1fr !important;
+  }
+
+  .adminkit-dashboard .admin-toolbar-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .adminkit-dashboard .admin-search-controls {
+    justify-content: stretch;
+  }
+
+  .adminkit-dashboard .admin-search-input-wrap {
+    max-width: 100%;
+  }
+}
+
+/* ==========================================================================
+   WEDORA ENTERPRISE ADMIN DESIGN SYSTEM (Strictly scoped to .admin-role)
+   Leaves Vendor Dashboard & User Website 100% untouched.
+   ========================================================================== */
+
+.adminkit-dashboard.admin-role {
+  background-color: #F6F4F7;
+  color: #374151;
+}
+
+/* Remove bouncy hover translations in Admin view for calm enterprise feel */
+.adminkit-dashboard.admin-role .card:hover,
+.adminkit-dashboard.admin-role .stat-card:hover,
+.adminkit-dashboard.admin-role .admin-venue-row:hover,
+.adminkit-dashboard.admin-role .admin-booking-row:hover,
+.adminkit-dashboard.admin-role .admin-venue-stats > div:hover {
+  transform: none !important;
+  box-shadow: 0 4px 14px rgba(31, 18, 31, 0.06) !important;
+  border-color: #DCD2DA !important;
+}
+
+.adminkit-dashboard.admin-role .card {
+  border: 1px solid #E6E0E5;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.04);
+}
+
+.adminkit-dashboard.admin-role .card-header {
+  background: #FFFFFF;
+  border-bottom: 1px solid #EFEAEF;
+  padding: 0.95rem 1.25rem;
+}
+
+.adminkit-dashboard.admin-role .card-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #1F2937;
+}
+
+/* Admin Page Header */
+.adminkit-dashboard.admin-role .admin-page-header {
+  background: #FFFFFF;
+  border: 1px solid #E6E0E5;
+  border-radius: 10px;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
+}
+
+.adminkit-dashboard.admin-role .admin-page-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6B4D6B;
+  margin-bottom: 0.25rem;
+}
+
+.adminkit-dashboard.admin-role .admin-page-title {
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 0.25rem;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.adminkit-dashboard.admin-role .admin-page-subtitle {
+  font-size: 0.85rem;
+  color: #6B7280;
+  margin: 0;
+  max-width: 720px;
+}
+
+.adminkit-dashboard.admin-role .admin-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Unified Button System */
+.adminkit-dashboard.admin-role .admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  min-height: 36px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 7px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-sm {
+  min-height: 31px;
+  padding: 0.32rem 0.7rem;
+  font-size: 0.775rem;
+}
+
+.adminkit-dashboard.admin-role .admin-btn:focus-visible {
+  outline: 2px solid #493449;
+  outline-offset: 2px;
+}
+
+.adminkit-dashboard.admin-role .admin-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-primary {
+  background: #493449;
+  color: #FFFFFF;
+  border-color: #493449;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-primary:hover:not(:disabled) {
+  background: #372537;
+  border-color: #372537;
+  color: #FFFFFF;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-secondary,
+.adminkit-dashboard.admin-role .admin-btn-view,
+.adminkit-dashboard.admin-role .admin-btn-cancel {
+  background: #FFFFFF;
+  color: #374151;
+  border-color: #D5CED4;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-secondary:hover:not(:disabled),
+.adminkit-dashboard.admin-role .admin-btn-view:hover:not(:disabled),
+.adminkit-dashboard.admin-role .admin-btn-cancel:hover:not(:disabled) {
+  background: #F9F6F8;
+  border-color: #B8AAB6;
+  color: #111827;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-edit {
+  background: #F9F3F7;
+  color: #493449;
+  border-color: #E2D2DD;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-edit:hover:not(:disabled) {
+  background: #F1E5EC;
+  border-color: #C9B1C2;
+  color: #372537;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-approve {
+  background: #15803D;
+  color: #FFFFFF;
+  border-color: #15803D;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-approve:hover:not(:disabled) {
+  background: #166534;
+  border-color: #166534;
+  color: #FFFFFF;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-reject,
+.adminkit-dashboard.admin-role .admin-btn-danger {
+  background: #DC2626;
+  color: #FFFFFF;
+  border-color: #DC2626;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-reject:hover:not(:disabled),
+.adminkit-dashboard.admin-role .admin-btn-danger:hover:not(:disabled) {
+  background: #B91C1C;
+  border-color: #B91C1C;
+  color: #FFFFFF;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-danger-outline {
+  background: #FFFFFF;
+  color: #B91C1C;
+  border-color: #FCA5A5;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-danger-outline:hover:not(:disabled) {
+  background: #FEF2F2;
+  border-color: #EF4444;
+  color: #991B1B;
+}
+
+.adminkit-dashboard.admin-role .admin-btn-icon {
+  min-width: 32px;
+  padding: 0.35rem;
+}
+
+/* Unified Status Badges */
+.adminkit-dashboard.admin-role .admin-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.725rem;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.adminkit-dashboard.admin-role .admin-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.adminkit-dashboard.admin-role .admin-status-amber {
+  background: #FFFBEB;
+  color: #92400E;
+  border-color: #FDE68A;
+}
+.adminkit-dashboard.admin-role .admin-status-amber .admin-status-dot {
+  background: #D97706;
+}
+
+.adminkit-dashboard.admin-role .admin-status-green {
+  background: #ECFDF5;
+  color: #065F46;
+  border-color: #A7F3D0;
+}
+.adminkit-dashboard.admin-role .admin-status-green .admin-status-dot {
+  background: #059669;
+}
+
+.adminkit-dashboard.admin-role .admin-status-red {
+  background: #FEF2F2;
+  color: #991B1B;
+  border-color: #FECACA;
+}
+.adminkit-dashboard.admin-role .admin-status-red .admin-status-dot {
+  background: #DC2626;
+}
+
+.adminkit-dashboard.admin-role .admin-status-blue {
+  background: #EFF6FF;
+  color: #1E40AF;
+  border-color: #BFDBFE;
+}
+.adminkit-dashboard.admin-role .admin-status-blue .admin-status-dot {
+  background: #2563EB;
+}
+
+.adminkit-dashboard.admin-role .admin-status-grey {
+  background: #F3F4F6;
+  color: #4B5563;
+  border-color: #E5E7EB;
+}
+.adminkit-dashboard.admin-role .admin-status-grey .admin-status-dot {
+  background: #6B7280;
+}
+
+/* KPI Grid & Summary Strip */
+.adminkit-dashboard.admin-role .admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.25rem;
+}
+
+.adminkit-dashboard.admin-role .admin-kpi-grid.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.adminkit-dashboard.admin-role .admin-kpi-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.adminkit-dashboard.admin-role .admin-kpi-card {
+  background: #FFFFFF;
+  border: 1px solid #E6E0E5;
+  border-radius: 10px;
+  padding: 1rem 1.1rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
+}
+
+.adminkit-dashboard.admin-role .admin-kpi-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6B7280;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.35rem;
+}
+
+.adminkit-dashboard.admin-role .admin-kpi-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.adminkit-dashboard.admin-role .admin-kpi-meta {
+  font-size: 0.75rem;
+  color: #6B7280;
+  margin-top: 0.3rem;
+}
+
+.adminkit-dashboard.admin-role .admin-kpi-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #F5F0F4;
+  color: #493449;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.adminkit-dashboard.admin-role .admin-kpi-card.tone-amber .admin-kpi-icon {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.adminkit-dashboard.admin-role .admin-kpi-card.tone-green .admin-kpi-icon {
+  background: #D1FAE5;
+  color: #047857;
+}
+
+.adminkit-dashboard.admin-role .admin-kpi-card.tone-blue .admin-kpi-icon {
+  background: #DBEAFE;
+  color: #1D4ED8;
+}
+
+.adminkit-dashboard.admin-role .admin-kpi-card.tone-red .admin-kpi-icon {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+
+/* Feedback Banner, Loading, Empty States */
+.adminkit-dashboard.admin-role .admin-feedback-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+
+.adminkit-dashboard.admin-role .admin-feedback-success {
+  background: #ECFDF5;
+  color: #065F46;
+  border-color: #A7F3D0;
+}
+
+.adminkit-dashboard.admin-role .admin-feedback-error {
+  background: #FEF2F2;
+  color: #991B1B;
+  border-color: #FECACA;
+}
+
+.adminkit-dashboard.admin-role .admin-feedback-close {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.2rem;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.75;
+}
+
+.adminkit-dashboard.admin-role .admin-feedback-close:hover {
+  opacity: 1;
+}
+
+.adminkit-dashboard.admin-role .admin-state-card {
+  background: #FFFFFF;
+  border: 1px solid #E6E0E5;
+  border-radius: 10px;
+  padding: 2.75rem 1.5rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.adminkit-dashboard.admin-role .admin-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid #E5DFE4;
+  border-top-color: #493449;
+  border-radius: 50%;
+  animation: adminSpin 0.75s linear infinite;
+  margin-bottom: 0.75rem;
+}
+
+@keyframes adminSpin {
+  to { transform: rotate(360deg); }
+}
+
+.adminkit-dashboard.admin-role .admin-empty-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #F3EFF2;
+  color: #493449;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.85rem;
+}
+
+.adminkit-dashboard.admin-role .admin-empty-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1F2937;
+  margin: 0 0 0.25rem;
+}
+
+.adminkit-dashboard.admin-role .admin-empty-desc {
+  font-size: 0.85rem;
+  color: #6B7280;
+  margin: 0;
+  max-width: 440px;
+}
+
+/* Filter & Search Toolbar */
+.adminkit-dashboard.admin-role .admin-toolbar {
+  background: #FFFFFF;
+  border: 1px solid #E6E0E5;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.adminkit-dashboard.admin-role .admin-segmented-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.adminkit-dashboard.admin-role .admin-segmented-tab {
+  background: #F8F6F8;
+  border: 1px solid #E6E0E5;
+  color: #4B5563;
+  border-radius: 6px;
+  padding: 0.36rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.adminkit-dashboard.admin-role .admin-segmented-tab:hover {
+  background: #F1ECEF;
+  color: #111827;
+}
+
+.adminkit-dashboard.admin-role .admin-segmented-tab.active {
+  background: #493449;
+  border-color: #493449;
+  color: #FFFFFF;
+}
+
+.adminkit-dashboard.admin-role .admin-tab-count {
+  font-size: 0.7rem;
+  padding: 0.08rem 0.38rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  color: inherit;
+}
+
+.adminkit-dashboard.admin-role .admin-segmented-tab.active .admin-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.adminkit-dashboard.admin-role .admin-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  flex: 1 1 280px;
+  justify-content: flex-end;
+}
+
+/* Enterprise Entity / Service / Booking Cards */
+.adminkit-dashboard.admin-role .admin-entity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.adminkit-dashboard.admin-role .admin-entity-card {
+  background: #FFFFFF;
+  border: 1px solid #E6E0E5;
+  border-radius: 10px;
+  padding: 1.15rem 1.25rem;
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.03);
+}
+
+.adminkit-dashboard.admin-role .admin-entity-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.adminkit-dashboard.admin-role .admin-entity-layout.no-media {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.adminkit-dashboard.admin-role .admin-entity-thumb {
+  width: 100%;
+  height: 155px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid #EAE4E9;
+  background: #F6F4F7;
+}
+
+.adminkit-dashboard.admin-role .admin-entity-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.adminkit-dashboard.admin-role .admin-entity-title {
+  font-size: 1.075rem;
+  font-weight: 700;
+  color: #111827;
+  margin: 0.15rem 0 0.2rem;
+  line-height: 1.3;
+}
+
+.adminkit-dashboard.admin-role .admin-entity-subline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  font-size: 0.8rem;
+  color: #6B7280;
+}
+
+.adminkit-dashboard.admin-role .admin-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem 1rem;
+  padding: 0.75rem 0.9rem;
+  background: #FAF8FA;
+  border: 1px solid #EFEAEF;
+  border-radius: 8px;
+  margin: 0.75rem 0;
+}
+
+.adminkit-dashboard.admin-role .admin-meta-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.adminkit-dashboard.admin-role .admin-meta-item-label {
+  display: block;
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6B7280;
+  margin-bottom: 0.15rem;
+}
+
+.adminkit-dashboard.admin-role .admin-meta-item-value {
+  display: block;
+  font-size: 0.825rem;
+  font-weight: 600;
+  color: #1F2937;
+  overflow-wrap: anywhere;
+}
+
+.adminkit-dashboard.admin-role .admin-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  border: 1px solid #E5E7EB;
+  background: #F9FAFB;
+  margin: 0.6rem 0;
+}
+
+.adminkit-dashboard.admin-role .admin-callout-success {
+  background: #F0FDF4;
+  border-color: #BBF7D0;
+  color: #166534;
+}
+
+.adminkit-dashboard.admin-role .admin-callout-info {
+  background: #F0F9FF;
+  border-color: #BAE6FD;
+  color: #075985;
+}
+
+.adminkit-dashboard.admin-role .admin-callout-warning {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #92400E;
+}
+
+.adminkit-dashboard.admin-role .admin-callout-danger {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #991B1B;
+}
+
+.adminkit-dashboard.admin-role .admin-entity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid #EFEAEF;
+}
+
+.adminkit-dashboard.admin-role .admin-section-box {
+  background: #FAFAFB;
+  border: 1px solid #E5E7EB;
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.adminkit-dashboard.admin-role .admin-section-box-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #493449;
+  margin-bottom: 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.adminkit-dashboard.admin-role .admin-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 1rem;
+  font-size: 0.83rem;
+}
+
+.adminkit-dashboard.admin-role .admin-kv-label {
+  font-size: 0.72rem;
+  color: #6B7280;
+  display: block;
+}
+
+.adminkit-dashboard.admin-role .admin-kv-value {
+  font-weight: 600;
+  color: #111827;
+  overflow-wrap: anywhere;
+}
+
+.adminkit-dashboard.admin-role .admin-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.adminkit-dashboard.admin-role .admin-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 5px;
+  background: #F3EFF2;
+  color: #374151;
+  border: 1px solid #E5DCE3;
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+
+.adminkit-dashboard.admin-role .admin-modal-card.admin-modal-xl {
+  max-width: 860px;
+}
+
+.adminkit-dashboard.admin-role .admin-modal-head-danger {
+  background: #991B1B;
+}
+
+.adminkit-dashboard.admin-role .admin-modal-subtitle {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.82);
+  margin-top: 0.15rem;
+}
+
+.adminkit-dashboard.admin-role .admin-modal-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease;
+}
+
+.adminkit-dashboard.admin-role .admin-modal-close-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.adminkit-dashboard.admin-role .admin-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 0.55rem;
+}
+
+.adminkit-dashboard.admin-role .admin-gallery-thumb {
+  width: 100%;
+  height: 82px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #E5E7EB;
+}
+
+.adminkit-dashboard.admin-role .admin-pending-alert {
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  border-left: 4px solid #D97706;
+  border-radius: 10px;
+  padding: 0.85rem 1.15rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* Enquiry Cards in AdminOperationsConsole */
+.adminkit-dashboard.admin-role .admin-inquiry-card {
+  border: 1px solid #E6E0E5;
+  border-left: 3px solid #493449;
+  border-radius: 10px;
+  padding: 1.1rem 1.2rem;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
+}
+
+@media (max-width: 1279.98px) {
+  .adminkit-dashboard.admin-role .admin-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .adminkit-dashboard.admin-role .admin-kpi-grid.cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 991.98px) {
+  .adminkit-dashboard.admin-role .admin-entity-layout {
+    grid-template-columns: 1fr;
+  }
+  .adminkit-dashboard.admin-role .admin-entity-thumb {
+    height: 190px;
+  }
+  .adminkit-dashboard.admin-role .admin-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767.98px) {
+  .adminkit-dashboard.admin-role .admin-page-header {
+    padding: 1rem;
+  }
+  .adminkit-dashboard.admin-role .admin-kpi-grid,
+  .adminkit-dashboard.admin-role .admin-kpi-grid.cols-4,
+  .adminkit-dashboard.admin-role .admin-kpi-grid.cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adminkit-dashboard.admin-role .admin-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .adminkit-dashboard.admin-role .admin-toolbar-right {
+    justify-content: stretch;
+  }
+  .adminkit-dashboard.admin-role .admin-kv-grid,
+  .adminkit-dashboard.admin-role .admin-meta-grid.cols-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 479.98px) {
+  .adminkit-dashboard.admin-role .admin-kpi-grid,
+  .adminkit-dashboard.admin-role .admin-kpi-grid.cols-4,
+  .adminkit-dashboard.admin-role .admin-kpi-grid.cols-3,
+  .adminkit-dashboard.admin-role .admin-meta-grid {
+    grid-template-columns: 1fr;
+  }
 }

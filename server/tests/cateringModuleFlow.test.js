@@ -22,7 +22,10 @@ const {
   vendorTastingAction,
   userTastingAction,
   markTastingOk,
+  requestFinalQuotation,
   sendQuotation,
+  updateInquiryStatus,
+  completeCateringInquiry,
 } = require('../src/controllers/cateringInquiryController');
 
 const invoke = async (handler, req) => {
@@ -125,6 +128,7 @@ test('Catering Module: End-to-End Complete Specification Lifecycle (Modules 1 - 
     assert.equal(createRes.body.data.approvalStatus, 'pending');
     assert.equal(createRes.body.data.pdfMenus.length, 4);
     assert.equal(createRes.body.data.fssaiLicense, '10723001000789');
+    assert.ok(createRes.body.data.awards.includes('Best Gujarati Thali & Wedding Caterer of South Gujarat 2024'));
 
     // MODULE 2: ADMIN APPROVAL FLOW
     const adminListRes = await invoke(getAdminCaterings, { user: { id: adminUser._id.toString(), role: 'admin' }, query: {} });
@@ -148,6 +152,7 @@ test('Catering Module: End-to-End Complete Specification Lifecycle (Modules 1 - 
     assert.ok(discovered);
     assert.equal(discovered.companyName, 'Royal Surat Feast Caterers');
     assert.equal(discovered.pdfMenus.length, 4);
+    assert.ok(discovered.awards.includes('Best Gujarati Thali & Wedding Caterer of South Gujarat 2024'));
 
     // MODULE 4: DETAILED INQUIRY & TASTING REQUEST FORM
     const tastingDate = '2026-11-15';
@@ -213,6 +218,13 @@ test('Catering Module: End-to-End Complete Specification Lifecycle (Modules 1 - 
     assert.equal(inquiryRes.body.data.tastingRequest.requested, true);
     assert.equal(inquiryRes.body.data.multiDaySchedule.length, 2);
 
+    const prematureFinalQuoteRequest = await invoke(requestFinalQuotation, {
+      user: { id: regularUser._id.toString(), role: 'user' },
+      params: { id: inquiryId },
+      body: {},
+    });
+    assert.equal(prematureFinalQuoteRequest.statusCode, 409);
+
     // MODULE 5: POST-INQUIRY & QUOTATION WORKFLOW
     // Step 5A: Vendor Reschedules Tasting
     const rescheduleRes = await invoke(vendorTastingAction, {
@@ -223,11 +235,18 @@ test('Catering Module: End-to-End Complete Specification Lifecycle (Modules 1 - 
         rescheduleDate: '2026-11-16',
         rescheduleTime: '05:00 PM',
         rescheduleNote: 'Fully occupied with banquet catering on the 15th; kindly visit on 16th Nov at 5:00 PM.',
+        vendorResponseMessage: 'We will prepare a Jain tasting menu.',
+        customMenuDetails: 'Breakfast: poha and fruit; lunch: Jain Gujarati thali.',
+        customMenuPdfs: [
+          { category: 'Custom Menu', title: 'Jain Tasting Menu', fileName: 'jain-menu.pdf', fileUrl: 'https://example.test/menus/jain-menu.pdf' },
+        ],
       },
     });
     assert.equal(rescheduleRes.statusCode, 200);
     assert.equal(rescheduleRes.body.data.tastingRequest.status, 'rescheduled');
     assert.equal(rescheduleRes.body.data.tastingRequest.rescheduleTime, '05:00 PM');
+    assert.equal(rescheduleRes.body.data.tastingRequest.customMenuDetails, 'Breakfast: poha and fruit; lunch: Jain Gujarati thali.');
+    assert.equal(rescheduleRes.body.data.tastingRequest.customMenuPdfs.length, 1);
 
     // Step 5B: User Accepts the Rescheduled Tasting
     const userAcceptTastingRes = await invoke(userTastingAction, {
@@ -237,6 +256,22 @@ test('Catering Module: End-to-End Complete Specification Lifecycle (Modules 1 - 
     });
     assert.equal(userAcceptTastingRes.statusCode, 200);
     assert.equal(userAcceptTastingRes.body.data.tastingRequest.status, 'accepted');
+
+    const finalQuoteRequestRes = await invoke(requestFinalQuotation, {
+      user: { id: regularUser._id.toString(), role: 'user' },
+      params: { id: inquiryId },
+      body: {},
+    });
+    assert.equal(finalQuoteRequestRes.statusCode, 200);
+    assert.ok(finalQuoteRequestRes.body.data.finalQuotationRequestedAt);
+    assert.ok(await Notification.findOne({ recipient: vendorUser._id, message: /requested a final catering quotation/i }));
+    const duplicateFinalQuoteRequest = await invoke(requestFinalQuotation, {
+      user: { id: regularUser._id.toString(), role: 'user' },
+      params: { id: inquiryId },
+      body: {},
+    });
+    assert.equal(duplicateFinalQuoteRequest.statusCode, 200);
+    assert.equal(await Notification.countDocuments({ recipient: vendorUser._id, message: /requested a final catering quotation/i }), 1);
 
     // Step 5C: Food Tasting Visit & Mutual "Testing OK" Confirmation
     // User marks tasting OK
@@ -301,6 +336,36 @@ test('Catering Module: End-to-End Complete Specification Lifecycle (Modules 1 - 
     assert.equal(userList.statusCode, 200);
     assert.equal(userList.body.data.length, 1);
     assert.equal(userList.body.data[0].quotation.estimatedTotal, 460000);
+
+    await invoke(updateInquiryStatus, {
+      user: { id: regularUser._id.toString(), role: 'user' },
+      params: { id: inquiryId },
+      body: { status: 'accepted' },
+    });
+    await CateringInquiry.findByIdAndUpdate(inquiryId, {
+      status: 'confirmed',
+      advancePaid: true,
+      advancePaidAmount: 10000,
+    });
+
+    const wrongVendorCompletion = await invoke(completeCateringInquiry, {
+      user: { id: regularUser._id.toString(), role: 'vendor' },
+      params: { id: inquiryId },
+      body: {},
+    });
+    assert.equal(wrongVendorCompletion.statusCode, 404);
+
+    const completionRes = await invoke(completeCateringInquiry, {
+      user: { id: vendorUser._id.toString(), role: 'vendor' },
+      params: { id: inquiryId },
+      body: {},
+    });
+    assert.equal(completionRes.statusCode, 200);
+    assert.equal(completionRes.body.data.status, 'completed');
+    assert.ok(completionRes.body.data.completedAt);
+
+    const completedUserList = await invoke(getUserInquiries, { user: { id: regularUser._id.toString(), role: 'user' } });
+    assert.equal(completedUserList.body.data[0].status, 'completed');
   } finally {
     await mongoose.disconnect();
     await mongo.stop();

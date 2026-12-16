@@ -3,12 +3,17 @@ import { Link } from 'react-router-dom';
 import UserPortalLayout from '../components/user/UserPortalLayout';
 import WedoraPageBanner from '../components/user/WedoraPageBanner';
 import VenueImage from '../components/VenueImage';
+import AdvancePaymentButton from '../components/AdvancePaymentButton';
 import {
+  confirmVenueVisitInterest,
   confirmVenueVisitProposal,
   getUserVenueEnquiries,
   requestVenueVisit,
   respondVenueQuotationUser,
 } from '../services/venueEnquiryService';
+import { getChatUnreadCounts } from '../services/chatService';
+import ChatTriggerButton from '../components/ChatTriggerButton';
+import InquiryChatDrawer from '../components/InquiryChatDrawer';
 
 const dateLabel = (value) => {
   if (!value) return 'TBD';
@@ -40,12 +45,14 @@ export default function UserVenueBookingsPage() {
   const [revisionNotes, setRevisionNotes] = useState('');
   const [visitEnquiryId, setVisitEnquiryId] = useState('');
   const [visitForm, setVisitForm] = useState({ preferredDate: '', preferredTime: '', visitorCount: 1, message: '' });
+  const [chatTarget, setChatTarget] = useState(null);
+  const [unreadCounts, setUnreadCounts] = useState({});
 
   const summary = enquiries.reduce(
     (counts, enquiry) => {
       counts.total += 1;
       if (['pending', 'booking_requested'].includes(enquiry.status)) counts.pending += 1;
-      if (['confirmed', 'booking_confirmed'].includes(enquiry.status) || (enquiry.status === 'accepted' && enquiry.isBookingRecord)) {
+      if (['accepted', 'confirmed', 'booking_confirmed', 'advance_paid'].includes(enquiry.status)) {
         counts.confirmed += 1;
       }
       if (enquiry.status === 'completed') counts.completed += 1;
@@ -58,8 +65,12 @@ export default function UserVenueBookingsPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await getUserVenueEnquiries();
+      const [data, unread] = await Promise.all([
+        getUserVenueEnquiries(),
+        getChatUnreadCounts('venue').catch(() => ({ counts: {} })),
+      ]);
       setEnquiries(data || []);
+      setUnreadCounts(unread?.counts || {});
     } catch (apiError) {
       setError(apiError.response?.data?.message || apiError.message || 'Could not load your venue bookings.');
     } finally {
@@ -67,11 +78,35 @@ export default function UserVenueBookingsPage() {
     }
   }, []);
 
+  const handleAdvancePaid = (enquiryId, payment) => {
+    setEnquiries((current) =>
+      current.map((enquiry) =>
+        enquiry._id === enquiryId
+          ? {
+              ...enquiry,
+              status: 'confirmed',
+              advancePaid: true,
+              advancePaidAmount: Number(payment.paidAmount),
+              advancePaidAt: payment.advancePaidAt,
+              paymentReference: payment.paymentReference || payment.paymentId,
+              paymentMethod: payment.paymentMethod || 'Razorpay',
+            }
+          : enquiry
+      )
+    );
+  };
+
   useEffect(() => {
     let active = true;
-    getUserVenueEnquiries()
-      .then((data) => {
-        if (active) setEnquiries(data || []);
+    Promise.all([
+      getUserVenueEnquiries(),
+      getChatUnreadCounts('venue').catch(() => ({ counts: {} })),
+    ])
+      .then(([data, unread]) => {
+        if (active) {
+          setEnquiries(data || []);
+          setUnreadCounts(unread?.counts || {});
+        }
       })
       .catch((apiError) => {
         if (active) setError(apiError.response?.data?.message || apiError.message || 'Could not load your venue bookings.');
@@ -93,10 +128,10 @@ export default function UserVenueBookingsPage() {
       await respondVenueQuotationUser(enquiryId, { action, revisionNotes });
       setNotice(
         action === 'accept'
-          ? '✓ Quotation accepted! The vendor will coordinate final booking arrangements.'
+          ? 'Quotation accepted! The vendor will coordinate final booking arrangements.'
           : action === 'request_revision'
-          ? '✓ Revision request sent to vendor with your notes.'
-          : '✓ Quotation declined.'
+          ? 'Revision request sent to vendor with your notes.'
+          : 'Quotation declined.'
       );
       setActiveQuotationEnquiry(null);
       setRevisionMode(false);
@@ -140,6 +175,26 @@ export default function UserVenueBookingsPage() {
       await refresh();
     } catch (apiError) {
       setError(apiError.response?.data?.message || 'Could not confirm the proposed venue visit.');
+    } finally {
+      setWorking('');
+    }
+  };
+
+  const handleConfirmVisitInterest = async (enquiryId, action = 'liked') => {
+    setWorking(`interest-${enquiryId}`);
+    setError('');
+    setNotice('');
+    try {
+      const res = await confirmVenueVisitInterest(enquiryId, { action });
+      setNotice(
+        res.message ||
+          (action === 'liked'
+            ? 'Venue liked & interest confirmed! Vendor can now send your formal quotation.'
+            : 'Visit feedback saved.')
+      );
+      await refresh();
+    } catch (apiError) {
+      setError(apiError.response?.data?.message || 'Could not confirm post-visit interest.');
     } finally {
       setWorking('');
     }
@@ -231,10 +286,19 @@ export default function UserVenueBookingsPage() {
                 : [{ eventType: enquiry.eventType, eventDate: enquiry.eventDate, guestCount: enquiry.guestCount, city: enquiry.city }];
 
             const q = enquiry.quotation;
-            const bookingAmount = q?.totalEstimatedAmount ?? enquiry.response?.estimatedPrice ?? enquiry.estimatedPrice;
+            const bookingAmount =
+              q?.finalPayableAmountAfterDiscount ??
+              q?.finalPayableAmount ??
+              q?.totalEstimatedAmount ??
+              q?.estimatedTotal ??
+              enquiry.response?.estimatedPrice ??
+              enquiry.estimatedPrice;
 
             return (
-              <article className="vv-card p-4" key={enquiry._id}>
+              <article
+                className={`vv-card p-4 ${['confirmed', 'advance_paid', 'in_progress', 'completed'].includes(enquiry.status) ? 'vv-booking-card--confirmed' : ''}`}
+                key={enquiry._id}
+              >
                 <div className="row g-4">
                   {enquiry.venue?.coverImage && (
                     <div className="col-lg-3">
@@ -266,9 +330,26 @@ export default function UserVenueBookingsPage() {
                         </small>
                       </div>
 
-                      <span className={`vv-status-badge vv-status-${enquiry.status}`}>
-                        {enquiry.status === 'quotation_sent' ? 'Quotation Received' : enquiry.status.replace('_', ' ')}
-                      </span>
+                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                        <ChatTriggerButton
+                          label="Chat with Vendor"
+                          unreadCount={unreadCounts[`venue:${enquiry._id}`] || 0}
+                          onClick={() =>
+                            setChatTarget({
+                              serviceType: 'venue',
+                              inquiryId: enquiry._id,
+                              counterpartName: enquiry.venueName || enquiry.venue?.venueName || enquiry.vendor?.businessName || 'Venue Partner',
+                            })
+                          }
+                        />
+                        <span className={`vv-status-badge vv-status-${enquiry.status}`}>
+                          {enquiry.status === 'quotation_sent'
+                            ? 'Quotation Received'
+                            : ['confirmed', 'advance_paid'].includes(enquiry.status)
+                            ? 'Booking Confirmed'
+                            : enquiry.status.replaceAll('_', ' ')}
+                        </span>
+                      </div>
                     </div>
 
                     {/* Ceremony Dates Grid */}
@@ -330,28 +411,53 @@ export default function UserVenueBookingsPage() {
                       </div>
                     )}
 
-                    {/* Venue Visit Workflow */}
-                    {!enquiry.isBookingRecord && q?.quotationStatus === 'accepted' && (
+                    {q?.quotationStatus === 'accepted' && ['accepted', 'confirmed', 'advance_pending', 'advance_paid'].includes(enquiry.status) && (
+                      <div className="p-3 rounded-3 vv-surface-sage small mb-3">
+                        <strong className="d-block mb-2">
+                          {enquiry.advancePaid
+                            ? `Advance paid: ${formatPrice(enquiry.advancePaidAmount)}`
+                            : `Initial advance due: ${formatPrice(q.advanceAmount)}`}
+                        </strong>
+                        <AdvancePaymentButton
+                          serviceType="venue"
+                          inquiryId={enquiry._id}
+                          amount={q.advanceAmount}
+                          paid={enquiry.advancePaid}
+                          paidAmount={enquiry.advancePaidAmount}
+                          onPaid={(payment) => handleAdvancePaid(enquiry._id, payment)}
+                        />
+                      </div>
+                    )}
+
+                    {/* Venue Visit Workflow (Before Quotation Acceptance) */}
+                    {!enquiry.isBookingRecord && !['cancelled', 'rejected', 'closed'].includes(enquiry.status) && (
                       <section className="p-3 rounded-3 border mb-3 small" style={{ borderColor: 'var(--vv-border-sky)', backgroundColor: '#FFFFFF' }}>
                         <div className="d-flex justify-content-between align-items-center mb-2">
-                          <strong>Venue Site Visit</strong>
-                          {enquiry.visit?.status && (
+                          <strong>Venue Site Visit &amp; Post-Visit Confirmation</strong>
+                          {enquiry.visit?.userInterestConfirmed ? (
+                            <span className="vv-status-badge vv-status-accepted">Venue Liked · Interest Confirmed</span>
+                          ) : enquiry.visit?.status ? (
                             <span className={`vv-status-badge vv-status-${enquiry.visit.status}`}>
                               {enquiry.visit.status.replaceAll('_', ' ')}
                             </span>
+                          ) : (
+                            <span className="vv-status-badge vv-status-pending">Optional Visit</span>
                           )}
                         </div>
-                        {enquiry.visit ? (
+                        {enquiry.visit && (enquiry.visit.requested || enquiry.visit.preferredDate) ? (
                           <div>
                             <p className="mb-1">
-                              Requested: <strong>{dateLabel(enquiry.visit.preferredDate)} at {enquiry.visit.preferredTime}</strong> · {enquiry.visit.visitorCount} visitor(s)
+                              Visit Date &amp; Time: <strong>{dateLabel(enquiry.visit.preferredDate)} at {enquiry.visit.preferredTime}</strong> · {enquiry.visit.visitorCount || 2} visitor(s)
                             </p>
-                            {enquiry.visit.proposedDate && (
+                            {enquiry.visit.proposedDate && enquiry.visit.status === 'proposed' && (
                               <p className="mb-1">
                                 Vendor Proposed: <strong>{dateLabel(enquiry.visit.proposedDate)} at {enquiry.visit.proposedTime}</strong>
                               </p>
                             )}
                             {enquiry.visit.vendorMessage && <p className="mb-1">Vendor note: {enquiry.visit.vendorMessage}</p>}
+                            {enquiry.visit.status === 'requested' && (
+                              <p className="mb-0 text-muted">Awaiting vendor confirmation of your requested visit date &amp; time.</p>
+                            )}
                             {enquiry.visit.status === 'proposed' && (
                               <button
                                 type="button"
@@ -362,13 +468,41 @@ export default function UserVenueBookingsPage() {
                                 {working === `confirm-visit-${enquiry._id}` ? 'Confirming…' : 'Confirm Proposed Time'}
                               </button>
                             )}
+                            {enquiry.visit.status === 'accepted' && !enquiry.visit.userInterestConfirmed && (
+                              <div className="mt-2 p-2 rounded-3 vv-surface-sage d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <span>Visit confirmed! After touring the venue, confirm whether you would like a formal quotation:</span>
+                                <div className="d-flex gap-2">
+                                  <button
+                                    type="button"
+                                    className="vv-btn-danger-outline btn-sm"
+                                    disabled={working === `interest-${enquiry._id}`}
+                                    onClick={() => handleConfirmVisitInterest(enquiry._id, 'not_interested')}
+                                  >
+                                    Not Interested
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="vv-btn-primary btn-sm"
+                                    disabled={working === `interest-${enquiry._id}`}
+                                    onClick={() => handleConfirmVisitInterest(enquiry._id, 'liked')}
+                                  >
+                                    {working === `interest-${enquiry._id}` ? 'Saving…' : 'Venue Liked / Confirm Interest'}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                            {enquiry.visit.userInterestConfirmed && (
+                              <p className="mb-0 fw-semibold mt-1" style={{ color: 'var(--vv-sage-deep)' }}>
+                                You confirmed interest after visiting the venue. {q ? 'Review your quotation below.' : 'Vendor can now send your formal quotation.'}
+                              </p>
+                            )}
                             {enquiry.visit.status === 'rejected' && (
                               <button
                                 type="button"
                                 className="vv-btn-rose btn-sm mt-2"
                                 onClick={() => {
                                   setVisitEnquiryId(enquiry._id);
-                                  setVisitForm({ preferredDate: '', preferredTime: '', visitorCount: 1, message: '' });
+                                  setVisitForm({ preferredDate: '', preferredTime: '', visitorCount: 2, message: '' });
                                 }}
                               >
                                 Request Another Visit
@@ -376,16 +510,18 @@ export default function UserVenueBookingsPage() {
                             )}
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            className="vv-btn-sky btn-sm"
-                            onClick={() => {
-                              setVisitEnquiryId(visitEnquiryId === enquiry._id ? '' : enquiry._id);
-                              setVisitForm({ preferredDate: '', preferredTime: '', visitorCount: 1, message: '' });
-                            }}
-                          >
-                            Schedule Venue Visit
-                          </button>
+                          !q && (
+                            <button
+                              type="button"
+                              className="vv-btn-sky btn-sm"
+                              onClick={() => {
+                                setVisitEnquiryId(visitEnquiryId === enquiry._id ? '' : enquiry._id);
+                                setVisitForm({ preferredDate: '', preferredTime: '', visitorCount: 2, message: '' });
+                              }}
+                            >
+                              Schedule Venue Visit
+                            </button>
+                          )
                         )}
 
                         {visitEnquiryId === enquiry._id && (
@@ -426,6 +562,26 @@ export default function UserVenueBookingsPage() {
                           View Booking Timeline
                         </Link>
                       )}
+                      {q && ['sent', 'viewed', 'revision_requested'].includes(q.quotationStatus) && (
+                        <>
+                          <button
+                            type="button"
+                            className="vv-btn-danger-outline btn-sm"
+                            disabled={working.includes(enquiry._id)}
+                            onClick={() => handleQuotationAction(enquiry._id, 'reject')}
+                          >
+                            {working === `reject-${enquiry._id}` ? 'Declining…' : 'Decline'}
+                          </button>
+                          <button
+                            type="button"
+                            className="vv-btn-rose btn-sm"
+                            disabled={working.includes(enquiry._id) || (enquiry.visit?.requested && !enquiry.visit?.userInterestConfirmed)}
+                            onClick={() => handleQuotationAction(enquiry._id, 'accept')}
+                          >
+                            {working === `accept-${enquiry._id}` ? 'Accepting…' : 'Accept Quotation'}
+                          </button>
+                        </>
+                      )}
                       {q && (
                         <button
                           type="button"
@@ -435,7 +591,7 @@ export default function UserVenueBookingsPage() {
                             setRevisionMode(false);
                           }}
                         >
-                          {['sent', 'revision_requested'].includes(q.quotationStatus)
+                          {['sent', 'viewed', 'revision_requested'].includes(q.quotationStatus)
                             ? 'Review Full Quotation & Respond'
                             : 'View Full Quotation'}
                         </button>
@@ -469,17 +625,18 @@ export default function UserVenueBookingsPage() {
             {activeQuotationEnquiry.quotation && (() => {
               const q = activeQuotationEnquiry.quotation;
               const basePrice = Number(q.baseVenuePrice || 0);
+              const perEventTotal = Number(q.perEventTotal || 0);
               const customCharges = Number(q.additionalCustomizationCharges || q.additionalServiceCharges || 0);
               const gstPct = Number(q.gstPercentage !== undefined ? q.gstPercentage : 18);
-              const gstAmt = Number(q.tax || q.gstAmount || Math.round((basePrice + customCharges) * (gstPct / 100)));
-              const grandTotal = Number(q.grandTotalAmount || q.totalEstimatedAmount || basePrice + customCharges + gstAmt);
+              const gstAmt = Number(q.tax ?? q.gstAmount ?? Math.round((basePrice + perEventTotal + customCharges) * (gstPct / 100)));
+              const grandTotal = Number(q.grandTotalAmount ?? q.totalEstimatedAmount ?? (basePrice + perEventTotal + customCharges + gstAmt));
               const discPct = Number(q.discountPercentage || 0);
-              const discAmt = Number(q.discount || Math.round(grandTotal * (discPct / 100)));
-              const finalAmount = Number(q.finalPayableAmount || Math.max(0, grandTotal - discAmt));
-              const advPct = Number(q.advancePercentage || 30);
-              const advAmt = Number(q.advanceAmount || Math.round(finalAmount * (advPct / 100)));
-              const secDeposit = Number(q.securityDeposit || basePrice + 100000);
-              const totalAtBooking = Number(q.totalPayableAtBooking || advAmt + secDeposit);
+              const discAmt = Number(q.discount ?? q.discountAmount ?? Math.round(grandTotal * (discPct / 100)));
+              const finalAmount = Number(q.finalPayableAmountAfterDiscount ?? q.finalPayableAmount ?? q.totalEstimatedAmount ?? Math.max(0, grandTotal - discAmt));
+              const advPct = Number(q.advancePercentage !== undefined ? q.advancePercentage : 30);
+              const advAmt = Number(q.advanceAmount ?? Math.round(finalAmount * (advPct / 100)));
+              const secDeposit = Number(q.securityDeposit ?? basePrice + 100000);
+              const totalAtBooking = Number(q.totalPayableAtBooking ?? advAmt + secDeposit);
 
               return (
                 <div className="overflow-auto pe-1" style={{ maxHeight: '70vh' }}>
@@ -508,6 +665,12 @@ export default function UserVenueBookingsPage() {
                           <td>Base Venue Rental</td>
                           <td className="text-end fw-bold">{formatPrice(basePrice)}</td>
                         </tr>
+                        {perEventTotal > 0 && (
+                          <tr>
+                            <td>Function / Event Charges</td>
+                            <td className="text-end fw-bold">{formatPrice(perEventTotal)}</td>
+                          </tr>
+                        )}
                         {customCharges > 0 && (
                           <tr>
                             <td>Customization Charges</td>
@@ -581,7 +744,7 @@ export default function UserVenueBookingsPage() {
                     </div>
                   )}
 
-                  {!revisionMode && ['sent', 'revision_requested'].includes(q.quotationStatus) && (
+                  {!revisionMode && ['sent', 'viewed', 'revision_requested'].includes(q.quotationStatus) && (
                     <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top" style={{ borderColor: 'var(--vv-border)' }}>
                       <button
                         type="button"
@@ -598,10 +761,13 @@ export default function UserVenueBookingsPage() {
                         <button
                           type="button"
                           className="vv-btn-primary btn-sm"
-                          disabled={working.includes(activeQuotationEnquiry._id)}
+                          disabled={
+                            working.includes(activeQuotationEnquiry._id) ||
+                            (activeQuotationEnquiry.visit?.requested && !activeQuotationEnquiry.visit?.userInterestConfirmed)
+                          }
                           onClick={() => handleQuotationAction(activeQuotationEnquiry._id, 'accept')}
                         >
-                          ✓ Accept Quotation
+                          Accept Quotation
                         </button>
                       </div>
                     </div>
@@ -612,6 +778,18 @@ export default function UserVenueBookingsPage() {
           </div>
         </div>
       )}
+
+      <InquiryChatDrawer
+        isOpen={Boolean(chatTarget)}
+        onClose={() => setChatTarget(null)}
+        serviceType={chatTarget?.serviceType || 'venue'}
+        inquiryId={chatTarget?.inquiryId}
+        counterpartName={chatTarget?.counterpartName}
+        viewerRole="user"
+        onMessagesRead={(type, id) =>
+          setUnreadCounts((prev) => ({ ...prev, [`${type}:${id}`]: 0 }))
+        }
+      />
     </UserPortalLayout>
   );
 }

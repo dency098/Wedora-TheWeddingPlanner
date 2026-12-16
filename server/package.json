@@ -6,7 +6,8 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
-    "test": "node --test"
+    "seed:demo": "node src/scripts/seedDemoServices.js",
+    "test": "node --test --test-concurrency=1"
   },
   "keywords": [],
   "author": "",
@@ -23,7 +24,8 @@
     "jsonwebtoken": "^9.0.3",
     "mongodb-memory-server": "^11.3.0",
     "mongoose": "^9.10.3",
-    "nodemailer": "^10.0.13"
+    "nodemailer": "^10.0.13",
+    "razorpay": "^2.9.6"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

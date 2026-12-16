@@ -29,7 +29,7 @@ export default function UserCateringInquiryPage() {
   const [generalTimingSlot, setGeneralTimingSlot] = useState('Full Day');
   const [guestCount, setGuestCount] = useState('300');
   const [city, setCity] = useState('Surat');
-  const [venueName] = useState('');
+  const [venueName, setVenueName] = useState('');
 
   const [day1Meals, setDay1Meals] = useState({
     breakfast: { enabled: false, timeSlot: '08:30 AM - 10:30 AM', preferences: 'South Indian live counters, Idli, Dosa, Tea/Coffee' },
@@ -120,6 +120,7 @@ export default function UserCateringInquiryPage() {
           lunch: { enabled: false, timeSlot: '12:30 PM - 03:00 PM', preferences: '' },
           dinner: { enabled: true, timeSlot: '07:30 PM - 11:00 PM', preferences: 'Banquet dinner feast' },
         },
+        customSubEvents: [],
       },
     ]);
   };
@@ -128,6 +129,50 @@ export default function UserCateringInquiryPage() {
 
   const updateAdditionalDay = (id, field, value) => {
     setAdditionalDays((prev) => prev.map((day) => (day.id === id ? { ...day, [field]: value } : day)));
+  };
+
+  const addAdditionalDaySubEvent = (dayId) => {
+    setAdditionalDays((prev) =>
+      prev.map((day) =>
+        day.id !== dayId
+          ? day
+          : {
+              ...day,
+              customSubEvents: [
+                ...(day.customSubEvents || []),
+                { id: Date.now(), title: 'Haldi Snacks / High Tea', timeSlot: '11:00 AM - 01:00 PM', requirements: 'Live snacks & beverages' },
+              ],
+            }
+      )
+    );
+  };
+
+  const updateAdditionalDaySubEvent = (dayId, subId, field, value) => {
+    setAdditionalDays((prev) =>
+      prev.map((day) =>
+        day.id !== dayId
+          ? day
+          : {
+              ...day,
+              customSubEvents: (day.customSubEvents || []).map((se) =>
+                se.id === subId ? { ...se, [field]: value } : se
+              ),
+            }
+      )
+    );
+  };
+
+  const removeAdditionalDaySubEvent = (dayId, subId) => {
+    setAdditionalDays((prev) =>
+      prev.map((day) =>
+        day.id !== dayId
+          ? day
+          : {
+              ...day,
+              customSubEvents: (day.customSubEvents || []).filter((se) => se.id !== subId),
+            }
+      )
+    );
   };
 
   const updateAdditionalDayMeal = (dayId, mealType, field, value) => {
@@ -150,6 +195,7 @@ export default function UserCateringInquiryPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (!user) {
       navigate('/login');
       return;
@@ -188,6 +234,11 @@ export default function UserCateringInquiryPage() {
           date: ad.date ? new Date(ad.date) : new Date(Date.now() + (idx + 1) * 86400000),
           generalTimingSlot: ad.generalTimingSlot,
           meals: ad.meals,
+          customSubEvents: (ad.customSubEvents || []).map((ce) => ({
+            title: ce.title,
+            timeSlot: ce.timeSlot,
+            requirements: ce.requirements,
+          })),
           guestCount: Number(ad.guestCount || guestCount),
           notes: '',
         })),
@@ -341,6 +392,22 @@ export default function UserCateringInquiryPage() {
               <label className="form-label small fw-semibold">Expected Guest Count *</label>
               <input type="number" className="form-control" min="10" value={guestCount} onChange={(e) => setGuestCount(e.target.value)} required />
             </div>
+
+            <div className="col-md-6">
+              <label className="form-label small fw-semibold">Event City *</label>
+              <input type="text" className="form-control" value={city} onChange={(e) => setCity(e.target.value)} required />
+            </div>
+
+            <div className="col-md-6">
+              <label className="form-label small fw-semibold">Venue Name (if finalized)</label>
+              <input
+                type="text"
+                className="form-control"
+                placeholder="e.g. Royal Heritage Lawn / TBD"
+                value={venueName}
+                onChange={(e) => setVenueName(e.target.value)}
+              />
+            </div>
           </div>
         </section>
 
@@ -425,7 +492,14 @@ export default function UserCateringInquiryPage() {
               </div>
               <div className="row g-2 mb-2">
                 <div className="col-md-4">
-                  <input type="date" className="form-control form-control-sm" value={ad.date} onChange={(e) => updateAdditionalDay(ad.id, 'date', e.target.value)} required />
+                  <input
+                    type="date"
+                    className="form-control form-control-sm"
+                    min={new Date().toISOString().slice(0, 10)}
+                    value={ad.date}
+                    onChange={(e) => updateAdditionalDay(ad.id, 'date', e.target.value)}
+                    required
+                  />
                 </div>
                 <div className="col-md-4">
                   <select className="form-select form-select-sm" value={ad.generalTimingSlot} onChange={(e) => updateAdditionalDay(ad.id, 'generalTimingSlot', e.target.value)}>
@@ -436,19 +510,44 @@ export default function UserCateringInquiryPage() {
                   <input type="number" className="form-control form-control-sm" value={ad.guestCount} onChange={(e) => updateAdditionalDay(ad.id, 'guestCount', e.target.value)} />
                 </div>
               </div>
-              <div className="d-flex gap-3 small">
-                {['breakfast', 'lunch', 'dinner'].map((m) => (
-                  <label key={m} className="form-check-label d-inline-flex align-items-center gap-1 text-capitalize">
-                    <input
-                      type="checkbox"
-                      className="form-check-input"
-                      checked={ad.meals[m].enabled}
-                      onChange={(e) => updateAdditionalDayMeal(ad.id, m, 'enabled', e.target.checked)}
-                    />
-                    {m}
-                  </label>
-                ))}
+              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 small">
+                <div className="d-flex gap-3">
+                  {['breakfast', 'lunch', 'dinner'].map((m) => (
+                    <label key={m} className="form-check-label d-inline-flex align-items-center gap-1 text-capitalize">
+                      <input
+                        type="checkbox"
+                        className="form-check-input"
+                        checked={ad.meals[m].enabled}
+                        onChange={(e) => updateAdditionalDayMeal(ad.id, m, 'enabled', e.target.checked)}
+                      />
+                      {m}
+                    </label>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary py-0 px-2"
+                  onClick={() => addAdditionalDaySubEvent(ad.id)}
+                >
+                  + Add Sub-Event on Day {ad.dayNumber}
+                </button>
               </div>
+              {(ad.customSubEvents || []).map((ce) => (
+                <div key={ce.id} className="row g-2 align-items-center p-2 mt-2 rounded-3 bg-white border" style={{ borderColor: 'var(--vv-border)' }}>
+                  <div className="col-md-3">
+                    <input className="form-control form-control-sm" value={ce.title} onChange={(e) => updateAdditionalDaySubEvent(ad.id, ce.id, 'title', e.target.value)} />
+                  </div>
+                  <div className="col-md-3">
+                    <input className="form-control form-control-sm" value={ce.timeSlot} onChange={(e) => updateAdditionalDaySubEvent(ad.id, ce.id, 'timeSlot', e.target.value)} />
+                  </div>
+                  <div className="col-md-5">
+                    <input className="form-control form-control-sm" value={ce.requirements} onChange={(e) => updateAdditionalDaySubEvent(ad.id, ce.id, 'requirements', e.target.value)} />
+                  </div>
+                  <div className="col-md-1 text-end">
+                    <button type="button" className="btn btn-sm text-danger" onClick={() => removeAdditionalDaySubEvent(ad.id, ce.id)}>✕</button>
+                  </div>
+                </div>
+              ))}
             </div>
           ))}
         </section>

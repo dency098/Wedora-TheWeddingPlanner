@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Venue = require('../models/Venue');
 const VenueBooking = require('../models/VenueBooking');
+const { notifyServiceModerationEvent } = require('../utils/notificationEmailService');
 
 const venueTypes = [
   'Banquet Hall',
@@ -265,7 +266,7 @@ const listAdminVenues = async (req, res, next) => {
       filter.approvalStatus = approvalStatus;
     }
     const [venues, total, pending, approved, rejected, disabled] = await Promise.all([
-      Venue.find(filter).populate('vendor', 'name businessName email').sort({ createdAt: -1 }).lean(),
+      Venue.find(filter).populate('vendor', 'name businessName email phone').sort({ createdAt: -1 }).lean(),
       Venue.countDocuments(),
       Venue.countDocuments({ approvalStatus: 'pending' }),
       Venue.countDocuments({ approvalStatus: 'approved' }),
@@ -311,7 +312,15 @@ const createVenue = async (req, res, next) => {
     const data = pickFields(req.body, editableFields);
     data.blockedDates = normalizeBlockedDates(data.blockedDates || []);
     if (!data.blockedDates) return respondError(res, 400, 'Blocked dates must be valid ISO date values.');
-    const venue = await Venue.create({ ...data, vendor: req.user.id, approvalStatus: 'pending' });
+    const venue = await Venue.create({ ...data, vendor: req.user.id, approvalStatus: 'pending', isActive: false });
+    await notifyServiceModerationEvent({
+      action: 'submitted',
+      serviceType: 'venue',
+      serviceName: venue.venueName,
+      city: venue.city,
+      vendorRef: req.user.id,
+      serviceId: venue._id,
+    });
     return res.status(201).json({ success: true, message: 'Venue submitted for review.', data: venue });
   } catch (error) {
     return next(error);
@@ -332,7 +341,7 @@ const updateVenue = async (req, res, next) => {
     }
     const venue = await Venue.findOne({ _id: req.params.id, vendor: req.user.id });
     if (!venue) return respondError(res, 404, 'Venue not found.');
-    Object.assign(venue, data, { approvalStatus: 'pending' });
+    Object.assign(venue, data, { approvalStatus: 'pending', isActive: false });
     await venue.save();
     return res.json({ success: true, message: 'Venue updated and submitted for review.', data: venue });
   } catch (error) {
@@ -416,6 +425,15 @@ const moderateVenue = async (req, res, next) => {
     const venue = await Venue.findByIdAndUpdate(req.params.id, { $set: update }, { returnDocument: 'after', runValidators: true })
       .populate('vendor', 'name businessName email');
     if (!venue) return respondError(res, 404, 'Venue not found.');
+    await notifyServiceModerationEvent({
+      action: approvalStatus,
+      serviceType: 'venue',
+      serviceName: venue.venueName,
+      city: venue.city,
+      vendorRef: venue.vendor,
+      rejectionReason: venue.rejectionReason,
+      serviceId: venue._id,
+    });
     return res.json({ success: true, message: `Venue ${approvalStatus}.`, data: venue });
   } catch (error) {
     return next(error);

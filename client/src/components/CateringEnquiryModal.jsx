@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { createCateringInquiry } from '../services/cateringInquiryService';
 import PdfPreviewModal from './PdfPreviewModal';
+import { downloadPdf } from '../utils/pdfViewer';
 
 const TIMING_SLOTS = ['Full Day', 'Morning', 'Afternoon', 'Evening', 'Night'];
 
@@ -230,8 +231,14 @@ export default function CateringEnquiryModal({ catering, onClose }) {
                 </p>
                 <div className="d-flex flex-wrap gap-1 mb-2">
                   <span className="vv-tag vv-tag--sage">FSSAI #{catering.fssaiLicense || 'Verified'}</span>
-                  <span className="vv-tag vv-tag--champagne">{catering.yearsOfExperience || '10'}+ Yrs Exp</span>
+                  <span className="vv-tag vv-tag--champagne">{catering.yearsOfExperience || 0}+ Yrs Exp</span>
                 </div>
+                {catering.fssaiValidityDate && (
+                  <p className="mb-2"><strong>FSSAI valid until:</strong> {new Date(catering.fssaiValidityDate).toLocaleDateString('en-IN')}</p>
+                )}
+                <p className="mb-2"><strong>Guest capacity:</strong> {catering.minCapacity || '—'}–{catering.maxCapacity || '—'}</p>
+                {catering.cuisines?.length > 0 && <p className="mb-2"><strong>Cuisines:</strong> {catering.cuisines.join(', ')}</p>}
+                {catering.awards?.length > 0 && <p className="mb-2"><strong>Awards:</strong> {catering.awards.join(', ')}</p>}
                 <p className="mb-2">{catering.description}</p>
                 <div className="d-flex justify-content-between pt-2 border-top" style={{ borderColor: 'var(--vv-border)' }}>
                   <span>Starting Base Price</span>
@@ -251,6 +258,13 @@ export default function CateringEnquiryModal({ catering, onClose }) {
                         </div>
                         <button type="button" onClick={() => setActivePdfPreview(pm)} className="vv-btn-outline btn-sm py-1 px-2">
                           Preview
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => downloadPdf(pm.fileUrl, pm.fileName || pm.title || 'catering-menu.pdf')}
+                          className="vv-btn-outline btn-sm py-1 px-2"
+                        >
+                          Download
                         </button>
                       </div>
                     ))}

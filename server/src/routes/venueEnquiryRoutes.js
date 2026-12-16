@@ -10,6 +10,7 @@ const {
   requestEnquiryVisit,
   respondToEnquiryVisit,
   confirmEnquiryVisitProposal,
+  confirmVisitInterest,
   payAdvanceDepositVenue,
   confirmEnquiryBookingVendor,
   rejectEnquiryBookingVendor,
@@ -28,6 +29,8 @@ router.post('/:id/respond', authMiddleware, authorizeRoles('vendor'), respondEnq
 router.post('/:id/visit', authMiddleware, authorizeRoles('user'), requestEnquiryVisit);
 router.patch('/:id/visit-response', authMiddleware, authorizeRoles('vendor'), respondToEnquiryVisit);
 router.patch('/:id/visit-confirmation', authMiddleware, authorizeRoles('user'), confirmEnquiryVisitProposal);
+router.post('/:id/visit-interest', authMiddleware, authorizeRoles('user'), confirmVisitInterest);
+router.patch('/:id/visit-interest', authMiddleware, authorizeRoles('user'), confirmVisitInterest);
 
 // Booking lifecycle transitions & advance payment
 router.post('/:id/confirm-booking', authMiddleware, authorizeRoles('vendor'), confirmEnquiryBookingVendor);

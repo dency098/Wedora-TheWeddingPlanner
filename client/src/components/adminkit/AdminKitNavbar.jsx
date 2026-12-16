@@ -160,12 +160,14 @@ export default function AdminKitNavbar({ role, onToggleSidebar }) {
                             {notif.message}
                           </div>
                           <div className="text-muted" style={{ fontSize: '0.7rem', marginTop: '2px' }}>
-                            {new Date(notif.createdAt || Date.now()).toLocaleDateString('en-IN', {
-                              day: 'numeric',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
+                            {notif.createdAt
+                              ? new Date(notif.createdAt).toLocaleDateString('en-IN', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                              : 'Just now'}
                           </div>
                         </div>
                       </div>

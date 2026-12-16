@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1280" viewBox="0 0 1800 1280" role="img" aria-labelledby="title description">
+  <title id="title">Wedora Entity Relationship Diagram</title>
+  <desc id="description">Chen notation ER diagram with entity rectangles, relationship diamonds, attribute ovals, and cardinalities for Wedora.</desc>
+  <defs>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #202b3c; }
+      .title { font-size: 32px; font-weight: 700; fill: #fff; }
+      .subtitle { font-size: 15px; fill: #dce8f8; }
+      .edge { stroke: #53647b; stroke-width: 1.8; fill: none; }
+      .entity { fill: #fff; stroke: #25364d; stroke-width: 2; }
+      .relationship { fill: #fff8df; stroke: #8a6d1d; stroke-width: 2; }
+      .attribute { fill: #f5f9ff; stroke: #53647b; stroke-width: 1.5; }
+      .entity-label { font-size: 17px; font-weight: 700; text-anchor: middle; }
+      .relationship-label { font-size: 13px; font-weight: 700; text-anchor: middle; }
+      .attribute-label { font-size: 13px; text-anchor: middle; }
+      .cardinality { font-size: 13px; font-weight: 700; fill: #334e78; }
+      .note { font-size: 14px; fill: #475569; }
+      .small { font-size: 12px; fill: #64748b; }
+    </style>
+  </defs>
+  <rect width="1800" height="1280" fill="#f8fafc"/>
+  <rect width="1800" height="92" fill="#17345f"/>
+  <text x="50" y="47" class="title">WEDORA — Entity Relationship Diagram</text>
+  <text x="52" y="72" class="subtitle">Chen notation: entity rectangles · relationship diamonds · attribute ovals · cardinality labels</text>
+
+  <!-- Entity-to-relationship connectors -->
+  <path class="edge" d="M1400 300 L1195 300 M1115 300 L1000 300"/>
+  <path class="edge" d="M350 480 L470 615 M550 655 L600 780"/>
+  <path class="edge" d="M710 760 L805 515 M845 475 L890 340"/>
+  <path class="edge" d="M350 520 L720 740 M800 775 L1160 830"/>
+  <path class="edge" d="M1500 340 L1400 515 M1360 555 L1280 760"/>
+  <path class="edge" d="M1200 760 L1115 515 M1075 475 L990 340"/>
+  <path class="edge" d="M350 530 L720 1010 M800 1030 L1450 1080"/>
+  <path class="edge" d="M1550 340 L1550 700 M1550 740 L1550 1020"/>
+  <path class="edge" d="M1200 865 L1060 1010 M1020 1050 L990 1070"/>
+
+  <!-- Attribute connectors -->
+  <path class="edge" d="M220 450 L150 360 M270 450 L270 340 M320 450 L390 360"/>
+  <path class="edge" d="M875 260 L800 180 M925 260 L925 160 M975 260 L1050 180"/>
+  <path class="edge" d="M1450 270 L1380 190 M1500 270 L1500 160 M1550 270 L1620 190"/>
+  <path class="edge" d="M610 830 L540 900 M660 850 L660 930 M710 830 L780 900"/>
+  <path class="edge" d="M1210 830 L1140 900 M1260 850 L1260 930 M1310 830 L1380 900"/>
+  <path class="edge" d="M1485 1050 L1415 980 M1550 1050 L1550 970 M1615 1050 L1685 980"/>
+  <path class="edge" d="M875 1050 L805 980 M925 1050 L925 970 M975 1050 L1045 980"/>
+
+  <!-- Relationship diamonds -->
+  <polygon class="relationship" points="1155,260 1195,300 1155,340 1115,300"/>
+  <text x="1155" y="305" class="relationship-label">provides</text>
+  <polygon class="relationship" points="510,615 550,655 510,695 470,655"/>
+  <text x="510" y="660" class="relationship-label">submits</text>
+  <polygon class="relationship" points="805,475 845,515 805,555 765,515"/>
+  <text x="805" y="520" class="relationship-label">concerns</text>
+  <polygon class="relationship" points="760,730 800,770 760,810 720,770"/>
+  <text x="760" y="775" class="relationship-label">places</text>
+  <polygon class="relationship" points="1400,515 1440,555 1400,595 1360,555"/>
+  <text x="1400" y="560" class="relationship-label">handles</text>
+  <polygon class="relationship" points="1115,475 1155,515 1115,555 1075,515"/>
+  <text x="1115" y="520" class="relationship-label">for</text>
+  <polygon class="relationship" points="760,990 800,1030 760,1070 720,1030"/>
+  <text x="760" y="1035" class="relationship-label">writes</text>
+  <polygon class="relationship" points="1550,700 1590,740 1550,780 1510,740"/>
+  <text x="1550" y="745" class="relationship-label">receives</text>
+  <polygon class="relationship" points="1060,1010 1100,1050 1060,1090 1020,1050"/>
+  <text x="1060" y="1055" class="relationship-label">triggers</text>
+
+  <!-- Cardinalities -->
+  <text x="1380" y="291" class="cardinality">1</text><text x="1010" y="291" class="cardinality">N</text>
+  <text x="360" y="485" class="cardinality">1</text><text x="595" y="772" class="cardinality">N</text>
+  <text x="718" y="750" class="cardinality">1</text><text x="1170" y="820" class="cardinality">N</text>
+  <text x="1490" y="350" class="cardinality">1</text><text x="1285" y="750" class="cardinality">N</text>
+  <text x="1195" y="750" class="cardinality">N</text><text x="1000" y="350" class="cardinality">1</text>
+  <text x="350" y="540" class="cardinality">1</text><text x="1455" y="1098" class="cardinality">N</text>
+  <text x="1560" y="350" class="cardinality">1</text><text x="1560" y="1005" class="cardinality">N</text>
+
+  <!-- Entities -->
+  <rect class="entity" x="190" y="450" width="160" height="60"/><text class="entity-label" x="270" y="487">USER</text>
+  <rect class="entity" x="840" y="260" width="160" height="60"/><text class="entity-label" x="920" y="297">SERVICE</text>
+  <rect class="entity" x="1420" y="270" width="160" height="70"/><text class="entity-label" x="1500" y="299">VENDOR</text><text class="small" x="1500" y="322" text-anchor="middle">ACCOUNT</text>
+  <rect class="entity" x="580" y="780" width="160" height="70"/><text class="entity-label" x="660" y="809">SERVICE</text><text class="small" x="660" y="832" text-anchor="middle">ENQUIRY</text>
+  <rect class="entity" x="1180" y="760" width="160" height="90"/><text class="entity-label" x="1260" y="793">BOOKING</text><text class="small" x="1260" y="817" text-anchor="middle">VenueBooking</text>
+  <rect class="entity" x="1470" y="1050" width="160" height="60"/><text class="entity-label" x="1550" y="1087">REVIEW</text>
+  <rect class="entity" x="840" y="1050" width="160" height="60"/><text class="entity-label" x="920" y="1087">NOTIFICATION</text>
+
+  <!-- Attribute ovals -->
+  <ellipse class="attribute" cx="135" cy="340" rx="68" ry="24"/><text class="attribute-label" x="135" y="345">_id (PK)</text>
+  <ellipse class="attribute" cx="270" cy="315" rx="68" ry="24"/><text class="attribute-label" x="270" y="320">name, email</text>
+  <ellipse class="attribute" cx="405" cy="340" rx="68" ry="24"/><text class="attribute-label" x="405" y="345">phone, role</text>
+
+  <ellipse class="attribute" cx="785" cy="160" rx="68" ry="24"/><text class="attribute-label" x="785" y="165">_id (PK)</text>
+  <ellipse class="attribute" cx="925" cy="135" rx="78" ry="24"/><text class="attribute-label" x="925" y="140">type, serviceName</text>
+  <ellipse class="attribute" cx="1065" cy="160" rx="75" ry="24"/><text class="attribute-label" x="1065" y="165">startingPrice</text>
+
+  <ellipse class="attribute" cx="1365" cy="170" rx="68" ry="24"/><text class="attribute-label" x="1365" y="175">_id (PK)</text>
+  <ellipse class="attribute" cx="1500" cy="135" rx="78" ry="24"/><text class="attribute-label" x="1500" y="140">businessName</text>
+  <ellipse class="attribute" cx="1635" cy="170" rx="75" ry="24"/><text class="attribute-label" x="1635" y="175">email, phone</text>
+
+  <ellipse class="attribute" cx="515" cy="920" rx="68" ry="24"/><text class="attribute-label" x="515" y="925">_id (PK)</text>
+  <ellipse class="attribute" cx="660" cy="950" rx="75" ry="24"/><text class="attribute-label" x="660" y="955">eventDate, type</text>
+  <ellipse class="attribute" cx="805" cy="920" rx="75" ry="24"/><text class="attribute-label" x="805" y="925">status, guestCount</text>
+
+  <ellipse class="attribute" cx="1115" cy="920" rx="68" ry="24"/><text class="attribute-label" x="1115" y="925">_id (PK)</text>
+  <ellipse class="attribute" cx="1260" cy="950" rx="75" ry="24"/><text class="attribute-label" x="1260" y="955">eventDate, status</text>
+  <ellipse class="attribute" cx="1405" cy="920" rx="75" ry="24"/><text class="attribute-label" x="1405" y="925">quotation, payment</text>
+
+  <ellipse class="attribute" cx="1390" cy="960" rx="68" ry="24"/><text class="attribute-label" x="1390" y="965">user (FK)</text>
+  <ellipse class="attribute" cx="1550" cy="940" rx="68" ry="24"/><text class="attribute-label" x="1550" y="945">rating</text>
+  <ellipse class="attribute" cx="1710" cy="960" rx="68" ry="24"/><text class="attribute-label" x="1710" y="965">vendor (FK)</text>
+
+  <ellipse class="attribute" cx="785" cy="960" rx="68" ry="24"/><text class="attribute-label" x="785" y="965">_id (PK)</text>
+  <ellipse class="attribute" cx="925" cy="935" rx="78" ry="24"/><text class="attribute-label" x="925" y="940">recipient, role</text>
+  <ellipse class="attribute" cx="1065" cy="960" rx="75" ry="24"/><text class="attribute-label" x="1065" y="965">booking (FK)</text>
+
+  <rect x="50" y="1165" width="1700" height="78" rx="10" fill="#eef2f7" stroke="#cbd5e1"/>
+  <text x="72" y="1195" class="note">SERVICE represents the Venue, Catering, and Decorator collections. SERVICE ENQUIRY represents VenueEnquiry, CateringInquiry, and DecoratorEnquiry.</text>
+  <text x="72" y="1222" class="note">Quotation and payment data are embedded in booking/enquiry documents; they are not separate collections. Cardinalities show the usual one-to-many ownership/workflow.</text>
+</svg>

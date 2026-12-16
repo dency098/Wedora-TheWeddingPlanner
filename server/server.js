@@ -1,4 +1,5 @@
-require('dotenv').config();
+const path = require('node:path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
@@ -16,6 +17,10 @@ const portfolioRoutes = require('./src/routes/portfolioRoutes');
 const decoratorRoutes = require('./src/routes/decoratorRoutes');
 const decoratorEnquiryRoutes = require('./src/routes/decoratorEnquiryRoutes');
 const venueEnquiryRoutes = require('./src/routes/venueEnquiryRoutes');
+const adminRoutes = require('./src/routes/adminRoutes');
+const chatRoutes = require('./src/routes/chatRoutes');
+const paymentRoutes = require('./src/routes/paymentRoutes');
+const { runAppointmentReminders, runPendingPaymentReminders } = require('./src/utils/appointmentReminders');
 const errorHandler = require('./src/middleware/errorHandler');
 
 const app = express();
@@ -40,7 +45,6 @@ app.use(
   })
 );
 
-const path = require('node:path');
 const fs = require('node:fs');
 
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -71,6 +75,9 @@ app.use('/api/decorators', decoratorRoutes);
 app.use('/api/decorator-enquiries', decoratorEnquiryRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/portfolio', portfolioRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/payments', paymentRoutes);
 
 app.use(errorHandler);
 
@@ -80,6 +87,22 @@ const startServer = async () => {
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`Server running on port ${PORT}`);
     });
+
+    // Run 2-day advance appointment reminder check on startup and every hour
+    runAppointmentReminders({ triggeredBy: 'startup' }).catch((err) => {
+      console.error('Initial appointment reminder run failed:', err.message);
+    });
+    runPendingPaymentReminders().catch((err) => {
+      console.error('Initial payment reminder run failed:', err.message);
+    });
+    setInterval(() => {
+      runAppointmentReminders({ triggeredBy: 'scheduler' }).catch((err) => {
+        console.error('Scheduled appointment reminder run failed:', err.message);
+      });
+      runPendingPaymentReminders().catch((err) => {
+        console.error('Scheduled payment reminder run failed:', err.message);
+      });
+    }, 60 * 60 * 1000);
   } catch (error) {
     console.error('Failed to start server:', error.message);
     process.exit(1);

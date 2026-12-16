@@ -55,7 +55,7 @@ export default function VendorCateringPage() {
               maxCapacity: String(cater.maxCapacity),
               capacityPerDay: cater.capacityPerDay ? String(cater.capacityPerDay) : '',
               pricePerPlate: String(cater.pricePerPlate),
-              staffingOptions: cater.staffingOptions || [],
+              staffingOptions: Array.isArray(cater.staffingOptions) ? cater.staffingOptions : [],
               operationalLocations: cater.operationalLocations ? cater.operationalLocations.join(', ') : '',
               yearsOfExperience: cater.yearsOfExperience ? String(cater.yearsOfExperience) : '',
               fssaiLicense: cater.fssaiLicense || '',
@@ -95,12 +95,15 @@ export default function VendorCateringPage() {
   };
 
   const changeStaffing = (option) => {
-    setForm((current) => ({
-      ...current,
-      staffingOptions: current.staffingOptions.includes(option)
-        ? current.staffingOptions.filter((item) => item !== option)
-        : [...current.staffingOptions, option],
-    }));
+    setForm((current) => {
+      const currentOptions = Array.isArray(current.staffingOptions) ? current.staffingOptions : [];
+      return {
+        ...current,
+        staffingOptions: currentOptions.includes(option)
+          ? currentOptions.filter((item) => item !== option)
+          : [...currentOptions, option],
+      };
+    });
   };
 
   const handleSubmit = async (event) => {

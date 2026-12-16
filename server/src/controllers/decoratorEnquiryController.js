@@ -6,6 +6,10 @@ const User = require('../models/User');
 const Vendor = require('../models/Vendor');
 const VenueBooking = require('../models/VenueBooking');
 const { calculateQuotation } = require('../utils/quotationCalculator');
+const {
+  notifyEnquiryEvent,
+  buildQuotationFinancials,
+} = require('../utils/notificationEmailService');
 
 const respondError = (res, status, message) => res.status(status).json({ success: false, message });
 const isObjectId = (value) => mongoose.isValidObjectId(value);
@@ -147,6 +151,24 @@ const createEnquiry = async (req, res, next) => {
       message: `New wedding decoration enquiry received from ${derivedName} for ${decorator.businessName} (${processedSchedule.length} function${processedSchedule.length > 1 ? 's' : ''}).`,
     });
 
+    await notifyEnquiryEvent({
+      serviceType: 'decorator',
+      record: enquiry,
+      serviceName: decorator.businessName,
+      serviceLocation: [decorator.area, decorator.city].filter(Boolean).join(', '),
+      eventType: 'decorator_enquiry_created',
+      category: 'Decoration Enquiry',
+      title: 'New Decoration Enquiry Received',
+      customerMessage: `Your wedding decoration enquiry for ${decorator.businessName} has been submitted (${processedSchedule.length} function${processedSchedule.length > 1 ? 's' : ''}).`,
+      vendorMessage: `You received a new decoration enquiry from ${derivedName} for ${decorator.businessName} (${processedSchedule.length} function${processedSchedule.length > 1 ? 's' : ''}).`,
+      adminMessage: `New decoration enquiry submitted by ${derivedName} for ${decorator.businessName}.`,
+      statusLabel: 'Enquiry Sent',
+      includeCustomer: true,
+      includeVendor: true,
+      includeAdmin: true,
+      dedupPrefix: `decorator_enquiry_created:${enquiry._id}`,
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Your decoration requirement has been sent successfully.',
@@ -225,10 +247,13 @@ const sendQuotation = async (req, res, next) => {
       eventsBreakdown,
       additionalServiceCharges,
       tax,
+      gstPercentage,
       discount,
+      discountPercentage,
       advancePercentage,
       validUntil,
       paymentTerms,
+      cancellationTerms,
       vendorNotes,
       termsAndConditions,
       availabilityStatus,
@@ -242,7 +267,9 @@ const sendQuotation = async (req, res, next) => {
       eventsBreakdown,
       additionalServiceCharges,
       tax,
+      gstPercentage,
       discount,
+      discountPercentage,
       advancePercentage,
     });
 
@@ -255,9 +282,11 @@ const sendQuotation = async (req, res, next) => {
       eventsBreakdown: calculated.eventsBreakdown,
       perEventTotal: calculated.perEventTotal,
       additionalServiceCharges: calculated.additionalServiceCharges,
+      gstPercentage: calculated.gstPercentage,
       tax: calculated.tax,
       subtotal: calculated.subtotal,
       discount: calculated.discount,
+      discountPercentage: calculated.discountPercentage,
       estimatedTotal: finalTotal,
       totalEstimatedAmount: finalTotal,
       grandTotalAmount: calculated.grandTotalAmount || finalTotal,
@@ -267,6 +296,7 @@ const sendQuotation = async (req, res, next) => {
       remainingAmount: calculated.remainingAmount,
       validUntil: validUntil ? new Date(validUntil) : undefined,
       paymentTerms: paymentTerms || '30% Advance on booking',
+      cancellationTerms: cancellationTerms || '',
       vendorNotes: vendorNotes || '',
       termsAndConditions: termsAndConditions || '',
       quotationStatus: 'sent',
@@ -287,6 +317,23 @@ const sendQuotation = async (req, res, next) => {
       recipient: enquiry.user,
       recipientRole: 'user',
       message: `${enquiry.decorator?.businessName || 'Decorator'} sent a formal quotation (Total: ₹${finalTotal.toLocaleString('en-IN')}).`,
+    });
+
+    await notifyEnquiryEvent({
+      serviceType: 'decorator',
+      record: enquiry,
+      serviceName: enquiry.decorator?.businessName || 'Decorator',
+      eventType: 'decorator_quotation_sent',
+      category: 'Decoration Quotation',
+      title: 'New Decoration Quotation Received',
+      customerMessage: `${enquiry.decorator?.businessName || 'Your decorator'} sent you a formal quotation. Review package pricing and respond in Wedora.`,
+      adminMessage: `Decoration quotation sent by ${enquiry.decorator?.businessName || 'Decorator'} (Total: ₹${finalTotal.toLocaleString('en-IN')}).`,
+      statusLabel: 'Quotation Sent',
+      financials: buildQuotationFinancials(enquiry.quotation, enquiry.guestCount),
+      noteTitle: vendorNotes ? 'Vendor Notes' : '',
+      noteText: vendorNotes,
+      includeCustomer: true,
+      includeAdmin: true,
     });
 
     return res.json({ success: true, message: 'Decoration quotation sent successfully.', data: enquiry });
@@ -358,6 +405,7 @@ const respondToQuotationUser = async (req, res, next) => {
             remainingAmount: remAmt,
             validUntil: q.validUntil,
             paymentTerms: q.paymentTerms || '',
+            cancellationTerms: q.cancellationTerms || '',
             vendorNotes: q.vendorNotes || '',
             termsAndConditions: q.termsAndConditions || '',
             quotationStatus: 'accepted',
@@ -410,6 +458,26 @@ const respondToQuotationUser = async (req, res, next) => {
       message: `Customer ${newStatus.replace('_', ' ')} your quotation for ${enquiry.decorator?.businessName || 'Decoration'}.`,
     });
 
+    const decName = enquiry.decorator?.businessName || 'Decorator';
+    await notifyEnquiryEvent({
+      serviceType: 'decorator',
+      record: enquiry,
+      serviceName: decName,
+      eventType: `decorator_quotation_${newStatus}`,
+      category: 'Quotation Response',
+      title: action === 'accept' ? 'Decoration Quotation Accepted' : action === 'request_revision' ? 'Decoration Quotation Revision Requested' : 'Decoration Quotation Rejected',
+      customerMessage: `Your response (${newStatus.replace('_', ' ')}) for ${decName}'s quotation has been recorded.`,
+      vendorMessage: `Customer ${newStatus.replace('_', ' ')} your quotation for ${decName}.`,
+      adminMessage: `Customer ${newStatus.replace('_', ' ')} decoration quotation for ${decName}.`,
+      statusLabel: newStatus,
+      financials: buildQuotationFinancials(enquiry.quotation, enquiry.guestCount),
+      noteTitle: action === 'request_revision' && revisionNotes ? 'Revision Notes' : '',
+      noteText: action === 'request_revision' ? revisionNotes : '',
+      includeCustomer: true,
+      includeVendor: true,
+      includeAdmin: true,
+    });
+
     return res.json({ success: true, message: `Quotation ${newStatus.replace('_', ' ')}.`, data: enquiry });
   } catch (error) {
     return next(error);
@@ -452,6 +520,21 @@ const confirmBooking = async (req, res, next) => {
       message: `Your decoration booking with ${enquiry.decorator?.businessName || 'Decorator'} has been confirmed! Advance payment of ₹${advAmt.toLocaleString('en-IN')} is requested.`,
     });
 
+    await notifyEnquiryEvent({
+      serviceType: 'decorator',
+      record: enquiry,
+      serviceName: enquiry.decorator?.businessName || 'Decorator',
+      eventType: 'decorator_booking_confirmed',
+      category: 'Booking Confirmation',
+      title: 'Decoration Booking Confirmed · Advance Requested',
+      customerMessage: `Your decoration booking with ${enquiry.decorator?.businessName || 'your decorator'} has been confirmed! Please complete the advance payment of ₹${advAmt.toLocaleString('en-IN')}.`,
+      adminMessage: `Vendor confirmed decoration booking for ${enquiry.decorator?.businessName || 'Decorator'}.`,
+      statusLabel: 'Confirmed',
+      financials: buildQuotationFinancials(enquiry.quotation, enquiry.guestCount),
+      includeCustomer: true,
+      includeAdmin: true,
+    });
+
     return res.json({ success: true, message: 'Booking confirmed successfully. Advance payment notice sent to customer.', data: enquiry });
   } catch (error) {
     return next(error);
@@ -492,6 +575,22 @@ const rejectBookingVendor = async (req, res, next) => {
       message: `${enquiry.decorator?.businessName || 'Decorator'} could not accept your booking: ${reason}`,
     });
 
+    await notifyEnquiryEvent({
+      serviceType: 'decorator',
+      record: enquiry,
+      serviceName: enquiry.decorator?.businessName || 'Decorator',
+      eventType: 'decorator_booking_rejected',
+      category: 'Booking Update',
+      title: 'Decoration Booking Declined',
+      customerMessage: `${enquiry.decorator?.businessName || 'Decorator'} could not accept your booking request.`,
+      adminMessage: `Vendor declined decoration booking for ${enquiry.decorator?.businessName || 'Decorator'}.`,
+      statusLabel: 'Rejected',
+      noteTitle: 'Reason',
+      noteText: reason,
+      includeCustomer: true,
+      includeAdmin: true,
+    });
+
     return res.json({ success: true, message: 'Booking request rejected.', data: enquiry });
   } catch (error) {
     return next(error);
@@ -499,62 +598,7 @@ const rejectBookingVendor = async (req, res, next) => {
 };
 
 const payAdvanceDeposit = async (req, res, next) => {
-  try {
-    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid enquiry ID.');
-    const { paymentMethod = 'UPI', paymentReference = '', notes = '' } = req.body;
-
-    const enquiry = await DecoratorEnquiry.findOne({ _id: req.params.id, user: req.user.id }).populate('decorator', 'businessName');
-    if (!enquiry) return respondError(res, 404, 'Enquiry not found.');
-
-    if (!['confirmed', 'accepted', 'advance_pending'].includes(enquiry.status)) {
-      return respondError(res, 400, `Cannot process advance payment for enquiry with status: ${enquiry.status}`);
-    }
-
-    const advAmt = enquiry.quotation?.advanceAmount || 0;
-    const ref = paymentReference.trim() || `TXN-ADV-${Date.now().toString(36).toUpperCase()}`;
-
-    enquiry.advancePaid = true;
-    enquiry.advancePaidAmount = advAmt;
-    enquiry.advancePaidAt = new Date();
-    enquiry.paymentReference = ref;
-    enquiry.paymentMethod = paymentMethod;
-    enquiry.status = 'advance_paid';
-    await enquiry.save();
-
-    if (enquiry.bookingId) {
-      await VenueBooking.findByIdAndUpdate(enquiry.bookingId, {
-        advancePaid: true,
-        advancePaidAmount: advAmt,
-        advancePaidAt: new Date(),
-        paymentReference: ref,
-        paymentMethod,
-        status: 'advance_paid',
-        $push: {
-          lifecycleEvents: {
-            type: 'advance_paid',
-            actorRole: 'user',
-            actorId: req.user.id,
-            message: `Customer paid advance deposit of ₹${advAmt.toLocaleString('en-IN')} via ${paymentMethod} (Ref: ${ref}).`,
-            occurredAt: new Date(),
-          },
-        },
-      });
-    }
-
-    await Notification.create({
-      recipient: enquiry.vendor,
-      recipientRole: 'vendor',
-      message: `Advance deposit payment of ₹${advAmt.toLocaleString('en-IN')} received for ${enquiry.decorator?.businessName || 'Decoration'} (Ref: ${ref}).`,
-    });
-
-    return res.json({
-      success: true,
-      message: `Advance payment of ₹${advAmt.toLocaleString('en-IN')} recorded successfully!`,
-      data: enquiry,
-    });
-  } catch (error) {
-    return next(error);
-  }
+  return respondError(res, 410, 'Manual advance-payment recording is disabled. Use the verified Razorpay checkout.');
 };
 
 const updateBookingProgress = async (req, res, next) => {
@@ -594,6 +638,20 @@ const updateBookingProgress = async (req, res, next) => {
       message: status === 'in_progress'
         ? `Decoration work for ${enquiry.decorator?.businessName || 'your event'} is now in progress.`
         : `Decoration work for ${enquiry.decorator?.businessName || 'your event'} has been marked as completed!`,
+    });
+
+    await notifyEnquiryEvent({
+      serviceType: 'decorator',
+      record: enquiry,
+      serviceName: enquiry.decorator?.businessName || 'Decorator',
+      eventType: `decorator_status_${status}`,
+      category: 'Booking Status Update',
+      title: status === 'in_progress' ? 'Decoration Work In Progress' : 'Decoration Booking Completed',
+      customerMessage: status === 'in_progress'
+        ? `Decoration setup with ${enquiry.decorator?.businessName || 'your decorator'} is now marked in progress.`
+        : `Decoration work with ${enquiry.decorator?.businessName || 'your decorator'} has been marked as completed!`,
+      statusLabel: status,
+      includeCustomer: true,
     });
 
     return res.json({ success: true, message: `Status updated to ${status}.`, data: enquiry });
@@ -638,6 +696,20 @@ const completeBooking = async (req, res, next) => {
       message: `Event decoration with ${enquiry.decorator?.businessName || 'Decorator'} has been marked as completed. Thank you!`,
     });
 
+    await notifyEnquiryEvent({
+      serviceType: 'decorator',
+      record: enquiry,
+      serviceName: enquiry.decorator?.businessName || 'Decorator',
+      eventType: 'decorator_booking_completed',
+      category: 'Booking Completed',
+      title: 'Event Decoration Completed',
+      customerMessage: `Your decoration booking with ${enquiry.decorator?.businessName || 'Decorator'} has been completed. Thank you for celebrating with Wedora!`,
+      adminMessage: `Decoration booking with ${enquiry.decorator?.businessName || 'Decorator'} completed.`,
+      statusLabel: 'Completed',
+      includeCustomer: true,
+      includeAdmin: true,
+    });
+
     return res.json({ success: true, message: 'Booking marked as completed.', data: enquiry });
   } catch (error) {
     return next(error);
@@ -677,6 +749,24 @@ const cancelEnquiry = async (req, res, next) => {
       message: `Decoration booking for ${enquiry.decorator?.businessName || 'Decorator'} was cancelled (${enquiry.cancellationReason}).`,
     });
 
+    await notifyEnquiryEvent({
+      serviceType: 'decorator',
+      record: enquiry,
+      serviceName: enquiry.decorator?.businessName || 'Decorator',
+      eventType: 'decorator_booking_cancelled',
+      category: 'Booking Cancelled',
+      title: 'Decoration Enquiry Cancelled',
+      customerMessage: `Decoration booking for ${enquiry.decorator?.businessName || 'Decorator'} was cancelled.`,
+      vendorMessage: `Decoration booking for ${enquiry.decorator?.businessName || 'your studio'} was cancelled.`,
+      adminMessage: `Decoration enquiry for ${enquiry.decorator?.businessName || 'Decorator'} was cancelled by ${req.user.role}.`,
+      statusLabel: 'Cancelled',
+      noteTitle: 'Cancellation Reason',
+      noteText: enquiry.cancellationReason,
+      includeCustomer: true,
+      includeVendor: true,
+      includeAdmin: true,
+    });
+
     return res.json({ success: true, message: 'Enquiry has been cancelled.', data: enquiry });
   } catch (error) {
     return next(error);
@@ -708,6 +798,21 @@ const respondEnquiry = async (req, res, next) => {
       recipient: enquiry.user,
       recipientRole: 'user',
       message: `${enquiry.decorator.businessName} responded to your wedding decoration enquiry.`,
+    });
+
+    await notifyEnquiryEvent({
+      serviceType: 'decorator',
+      record: enquiry,
+      serviceName: enquiry.decorator.businessName,
+      eventType: 'decorator_enquiry_responded',
+      category: 'Decoration Enquiry Update',
+      title: 'Decorator Responded to Your Enquiry',
+      customerMessage: `${enquiry.decorator.businessName} responded to your wedding decoration enquiry (${availabilityStatus.replace('_', ' ')}).`,
+      statusLabel: availabilityStatus,
+      financials: estimatedPrice ? { totalAmount: Number(estimatedPrice), guestCount: enquiry.guestCount } : null,
+      noteTitle: vendorMessage ? 'Decorator Message' : '',
+      noteText: vendorMessage,
+      includeCustomer: true,
     });
 
     return res.json({ success: true, message: 'Response sent to customer successfully.', data: enquiry });

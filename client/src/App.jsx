@@ -10,6 +10,9 @@ import DashboardPage from './pages/DashboardPage';
 import AdminBookingsPage from './pages/AdminBookingsPage';
 import AdminVenuesPage from './pages/AdminVenuesPage';
 import AdminCateringPage from './pages/AdminCateringPage';
+import AdminEnquiriesPage from './pages/AdminEnquiriesPage';
+import AdminUsersPage from './pages/AdminUsersPage';
+import AdminReviewsPage from './pages/AdminReviewsPage';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -515,6 +518,42 @@ function AppRoutes() {
             <RoleRoute allowedRoles={['admin']}>
               <AdminKitLayout role="admin">
                 <AdminBookingsPage />
+              </AdminKitLayout>
+            </RoleRoute>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/enquiries"
+        element={
+          <ProtectedRoute>
+            <RoleRoute allowedRoles={['admin']}>
+              <AdminKitLayout role="admin">
+                <AdminEnquiriesPage />
+              </AdminKitLayout>
+            </RoleRoute>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/users"
+        element={
+          <ProtectedRoute>
+            <RoleRoute allowedRoles={['admin']}>
+              <AdminKitLayout role="admin">
+                <AdminUsersPage />
+              </AdminKitLayout>
+            </RoleRoute>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/reviews"
+        element={
+          <ProtectedRoute>
+            <RoleRoute allowedRoles={['admin']}>
+              <AdminKitLayout role="admin">
+                <AdminReviewsPage />
               </AdminKitLayout>
             </RoleRoute>
           </ProtectedRoute>

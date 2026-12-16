@@ -10,6 +10,17 @@ const packageSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const pdfBrochureSchema = new mongoose.Schema(
+  {
+    category: { type: String, trim: true, default: 'Decoration Brochure' },
+    title: { type: String, required: true, trim: true },
+    fileUrl: { type: String, required: true, trim: true },
+    fileName: { type: String, trim: true, default: '' },
+    uploadedAt: { type: Date, default: Date.now },
+  },
+  { _id: true }
+);
+
 const decoratorSchema = new mongoose.Schema(
   {
     vendor: {
@@ -108,6 +119,7 @@ const decoratorSchema = new mongoose.Schema(
       default: true,
     },
     packages: [packageSchema],
+    pdfBrochures: [pdfBrochureSchema],
     addOns: {
       type: [String],
       default: [],

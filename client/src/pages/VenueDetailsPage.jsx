@@ -3,18 +3,21 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import UserPublicShell from '../components/user/UserPublicShell';
 import WedoraPageBanner from '../components/user/WedoraPageBanner';
 import { OrnamentalDivider } from '../components/user/VivaahMotifs';
-import EventScheduleForm from '../components/EventScheduleForm';
 import { CompareButton } from '../components/ComparisonControls';
 import VenueImage from '../components/VenueImage';
 import VenueEnquiryModal from '../components/VenueEnquiryModal';
 import { useAuth } from '../context/useAuth';
 import api from '../services/api';
 import { calculateDistanceToVenue } from '../utils/distanceCalculator';
-import { createVenueEnquiry } from '../services/venueEnquiryService';
 import { checkVenueAvailability, getVenue } from '../services/venueService';
 
 const formatPrice = (value) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
+
+const todayInputValue = () => {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+};
 
 export default function VenueDetailsPage() {
   const { id } = useParams();
@@ -24,7 +27,6 @@ export default function VenueDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [submitting, setSubmitting] = useState(false);
 
   const [showEnquiryModal, setShowEnquiryModal] = useState(false);
   const [editingAddress, setEditingAddress] = useState(false);
@@ -32,28 +34,10 @@ export default function VenueDetailsPage() {
   const [addressCity, setAddressCity] = useState(user?.savedAddress?.city || 'Surat');
   const [savingAddress, setSavingAddress] = useState(false);
 
-  const [schedule, setSchedule] = useState([
-    {
-      eventType: 'Wedding Ceremony',
-      eventDate: '',
-      guestCount: 200,
-      notes: '',
-    },
-  ]);
-
-  const [enquiry, setEnquiry] = useState({
-    city: '',
-    budget: '₹3,00,000 – ₹5,00,000',
-    cateringRequired: true,
-    decorationRequired: true,
-    djRequired: false,
-    numberOfRooms: '10',
-    message: '',
-  });
-
+  const [selectedDate, setSelectedDate] = useState('');
   const [checkingAvailability, setCheckingAvailability] = useState(false);
-  const [availabilityError, setAvailabilityError] = useState('');
-  const [availabilityByEvent, setAvailabilityByEvent] = useState([]);
+  const [availabilityStatus, setAvailabilityStatus] = useState('idle'); // 'idle' | 'checking' | 'available' | 'unavailable' | 'error'
+  const [availabilityReason, setAvailabilityReason] = useState('');
   const [availabilityRetry, setAvailabilityRetry] = useState(0);
 
   useEffect(() => {
@@ -62,26 +46,6 @@ export default function VenueDetailsPage() {
       .then((result) => {
         if (active) {
           setVenue(result);
-          setEnquiry((prev) => ({
-            ...prev,
-            city: result.city || '',
-            numberOfRooms: String(result.numberOfRooms || 0),
-          }));
-
-          const nextDate = new Date();
-          nextDate.setDate(nextDate.getDate() + 30);
-
-          setSchedule([
-            {
-              eventType: 'Wedding Ceremony',
-              eventDate: nextDate.toISOString().slice(0, 10),
-              guestCount: result.minimumGuests || 200,
-              startTime: '',
-              endTime: '',
-              requirements: '',
-              notes: '',
-            },
-          ]);
         }
       })
       .catch((apiError) => {
@@ -98,65 +62,63 @@ export default function VenueDetailsPage() {
   useEffect(() => {
     if (!venue) return undefined;
     let active = true;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const checks = schedule.map((event, index) => {
-      const guestCount = Number(event.guestCount);
-      if (!event.eventDate) return { index, status: 'incomplete', reason: 'Select an event date.' };
-      const eventDate = new Date(`${event.eventDate}T00:00:00`);
-      if (Number.isNaN(eventDate.getTime())) return { index, status: 'unavailable', reason: 'Select a valid event date.' };
-      if (eventDate < today) return { index, status: 'unavailable', reason: 'Past event dates are not allowed.' };
-      if (!Number.isInteger(guestCount) || guestCount < 1) {
-        return { index, status: 'unavailable', reason: 'Guest count must be a positive whole number.' };
-      }
-      if (guestCount < venue.minimumGuests || guestCount > Math.min(venue.maximumGuests, venue.seatingCapacity)) {
-        return {
-          index,
-          status: 'unavailable',
-          reason: `Guest count must be between ${venue.minimumGuests} and ${Math.min(venue.maximumGuests, venue.seatingCapacity)}.`,
-        };
-      }
-      return { index, status: 'checking', reason: '' };
-    });
-
-    const validEvents = schedule
-      .map((event, index) => ({ ...event, index, guestCount: Number(event.guestCount) }))
-      .filter((event) => checks[event.index].status === 'checking')
-      .map(({ eventType, eventDate, guestCount, index }) => ({ eventType, eventDate, guestCount, index }));
 
     Promise.resolve().then(() => {
       if (!active) return;
-      setAvailabilityByEvent(checks);
-      setAvailabilityError('');
 
-      if (validEvents.length === 0) {
+      if (!selectedDate) {
+        setAvailabilityStatus('idle');
+        setAvailabilityReason('');
+        setCheckingAvailability(false);
+        return;
+      }
+
+      const todayStr = todayInputValue();
+      if (selectedDate < todayStr) {
+        setAvailabilityStatus('unavailable');
+        setAvailabilityReason('Past dates cannot be selected. Please choose an upcoming date.');
+        setCheckingAvailability(false);
+        return;
+      }
+
+      const isBlockedLocally = (venue.blockedDates || []).some((blockedDate) => {
+        const parsed = new Date(blockedDate);
+        return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === selectedDate;
+      });
+
+      if (isBlockedLocally) {
+        const detail = (venue.blockedDateDetails || []).find((item) => {
+          const parsed = new Date(item.date);
+          return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === selectedDate;
+        });
+        setAvailabilityStatus('unavailable');
+        setAvailabilityReason(
+          detail?.reason ? `Blocked / Unavailable: ${detail.reason}` : 'This date is blocked / unavailable.'
+        );
         setCheckingAvailability(false);
         return;
       }
 
       setCheckingAvailability(true);
-      checkVenueAvailability(venue._id, validEvents)
+      setAvailabilityStatus('checking');
+      setAvailabilityReason('');
+
+      checkVenueAvailability(venue._id, [selectedDate], venue.minimumGuests || 1)
         .then((result) => {
           if (!active) return;
-          const resultByIndex = new Map((result.eventAvailability || []).map((item) => [item.index, item]));
-          setAvailabilityByEvent((current) =>
-            current.map((item) => {
-              const apiResult = resultByIndex.get(item.index);
-              return item.status !== 'checking'
-                ? item
-                : apiResult
-                ? { ...item, status: apiResult.status, reason: apiResult.reason || '' }
-                : { ...item, status: 'unknown', reason: 'Availability was not returned for this event.' };
-            })
-          );
+          const firstEvent = result.eventAvailability?.[0];
+          if (result.available && firstEvent?.available !== false) {
+            setAvailabilityStatus('available');
+            setAvailabilityReason(result.reason || 'This date is available for your wedding event.');
+          } else {
+            setAvailabilityStatus('unavailable');
+            setAvailabilityReason(firstEvent?.reason || result.reason || 'This date is blocked / unavailable.');
+          }
         })
         .catch((apiError) => {
           if (!active) return;
-          const message = apiError.response?.data?.message || 'Could not verify event availability. Please retry.';
-          setAvailabilityError(message);
-          setAvailabilityByEvent((current) =>
-            current.map((item) => (item.status === 'checking' ? { ...item, status: 'unknown', reason: message } : item))
-          );
+          setAvailabilityStatus('error');
+          setAvailabilityReason(apiError.response?.data?.message || 'Could not verify date availability. Please retry.');
         })
         .finally(() => {
           if (active) setCheckingAvailability(false);
@@ -166,68 +128,15 @@ export default function VenueDetailsPage() {
     return () => {
       active = false;
     };
-  }, [venue, schedule, availabilityRetry]);
+  }, [venue, selectedDate, availabilityRetry]);
 
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setEnquiry((prev) => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value,
-    }));
-  };
-
-  const handleSendEnquiry = async (e) => {
-    e.preventDefault();
+  const handleOpenInquiryForm = () => {
+    if (!selectedDate || checkingAvailability || availabilityStatus !== 'available') return;
     if (!isAuthenticated || user?.role !== 'user') {
       navigate('/login');
       return;
     }
-
-    if (
-      checkingAvailability ||
-      availabilityError ||
-      availabilityByEvent.length !== schedule.length ||
-      availabilityByEvent.some((item) => item.status !== 'available')
-    ) {
-      return;
-    }
-
-    setSubmitting(true);
-    setNotice('');
-    setError('');
-
-    try {
-      const primary = schedule[0];
-      const payload = {
-        venueId: venue._id,
-        eventType: primary.eventType,
-        eventDate: primary.eventDate,
-        eventSchedule: schedule,
-        city: enquiry.city || venue.city,
-        guestCount: Number(primary.guestCount),
-        venueName: venue.venueName,
-        preferredVenueType: venue.venueType,
-        budget: enquiry.budget,
-        cateringRequired: enquiry.cateringRequired,
-        decorationRequired: enquiry.decorationRequired,
-        djRequired: enquiry.djRequired,
-        numberOfRooms: Number(enquiry.numberOfRooms || 0),
-        message: enquiry.message,
-        userName: user?.name || user?.fullName || '',
-        userEmail: user?.email || '',
-        userPhone: user?.phone || '',
-      };
-
-      await createVenueEnquiry(payload);
-      setNotice('✓ Venue enquiry sent successfully! Redirecting to your bookings dashboard…');
-      setTimeout(() => {
-        navigate('/user/bookings');
-      }, 1500);
-    } catch (apiError) {
-      setError(apiError.response?.data?.message || 'Failed to send venue enquiry. Please try again.');
-    } finally {
-      setSubmitting(false);
-    }
+    setShowEnquiryModal(true);
   };
 
   const distanceInfo = venue && user?.savedAddress ? calculateDistanceToVenue(user.savedAddress, venue) : null;
@@ -465,9 +374,6 @@ export default function VenueDetailsPage() {
 
               <div className="d-flex flex-wrap gap-2 mb-3">
                 <CompareButton venueId={venue._id} />
-                <button type="button" className="vv-btn-rose btn-sm" onClick={() => setShowEnquiryModal(true)}>
-                  Open 4-Section Inquiry Form
-                </button>
                 {venue.googleMapsLink && (
                   <a href={venue.googleMapsLink} target="_blank" rel="noopener noreferrer" className="vv-btn-outline btn-sm">
                     Open Maps ↗
@@ -629,159 +535,107 @@ export default function VenueDetailsPage() {
             </section>
           </div>
 
-          {/* Right Column: Live Availability & Venue Enquiry Form */}
+          {/* Right Column: 2-Step Date Availability Check & Enquiry Action */}
           <div className="col-lg-5">
             <aside className="vv-card p-4 position-sticky" style={{ top: '86px' }} id="enquiry">
-              <span className="vv-kicker">Direct Venue Enquiry</span>
-              <h2 className="h4 fw-bold mt-1 mb-1">Check Dates &amp; Request Quote</h2>
+              <span className="vv-kicker">Venue Availability &amp; Enquiry</span>
+              <h2 className="h4 fw-bold mt-1 mb-1">Check Date &amp; Send Inquiry</h2>
               <p className="small mb-3" style={{ color: 'var(--vv-text-muted)' }}>
-                Verify live ceremony date availability and send requirements to <strong>{venue.venueName}</strong>.
+                Check live date availability for <strong>{venue.venueName}</strong> and proceed to the 4-section enquiry form.
               </p>
 
-              <button
-                type="button"
-                className="vv-btn-rose w-100 mb-3"
-                onClick={() => setShowEnquiryModal(true)}
-              >
-                Open 4-Section Multi-Day Inquiry Form
-              </button>
-
               {notice && <div className="alert alert-success small mb-3" role="status">{notice}</div>}
-              {error && <div className="alert alert-danger small mb-3" role="alert">{error}</div>}
 
-              <form onSubmit={handleSendEnquiry}>
-                <EventScheduleForm
-                  schedule={schedule}
-                  onChange={setSchedule}
-                  minGuests={venue.minimumGuests}
-                  maxGuests={venue.maximumGuests}
+              {/* STEP 1: Date Availability Check */}
+              <div className="p-3 rounded-3 vv-surface-soft-pink mb-3">
+                <label htmlFor="venue-availability-date" className="form-label small fw-bold mb-1">
+                  Step 1: Check Event Date Availability *
+                </label>
+                <input
+                  id="venue-availability-date"
+                  type="date"
+                  className="form-control mb-2"
+                  min={todayInputValue()}
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
                 />
 
-                <section className="mb-3" aria-live="polite">
-                  <h3 className="small fw-bold mb-2">Availability by Ceremony Date</h3>
-                  <div className="d-flex flex-column gap-2">
-                    {schedule.map((event, index) => {
-                      const check = availabilityByEvent[index];
-                      const status = checkingAvailability && check?.status === 'checking' ? 'checking' : check?.status || 'unknown';
-                      return (
-                        <div
-                          key={`availability-${index}`}
-                          className="p-2 rounded-3 border d-flex justify-content-between align-items-center gap-2 small"
-                          style={{ borderColor: 'var(--vv-border)', backgroundColor: 'var(--vv-bg-soft)' }}
-                        >
-                          <div>
-                            <strong className="d-block">{event.eventType || 'Wedding function'}</strong>
-                            <span style={{ color: 'var(--vv-text-muted)' }}>
-                              {event.eventDate
-                                ? new Date(`${event.eventDate}T00:00:00`).toLocaleDateString('en-IN', {
-                                    day: 'numeric',
-                                    month: 'short',
-                                    year: 'numeric',
-                                  })
-                                : 'Date not selected'}{' '}
-                              · {Number(event.guestCount) || 0} guests
-                            </span>
-                          </div>
-                          <div className="text-end">
-                            <span className={`vv-status-badge vv-status-${status === 'available' ? 'available' : status === 'unavailable' ? 'unavailable' : 'pending'}`}>
-                              {status === 'checking'
-                                ? 'Checking…'
-                                : status === 'available'
-                                ? 'Available'
-                                : status === 'incomplete'
-                                ? 'Needs date'
-                                : status === 'unavailable'
-                                ? 'Unavailable'
-                                : 'Not verified'}
-                            </span>
-                            {check?.reason && <small className="d-block text-danger mt-1">{check.reason}</small>}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
+                <div aria-live="polite" className="mt-2">
+                  {availabilityStatus === 'idle' && (
+                    <small style={{ color: 'var(--vv-text-muted)' }}>
+                      Select a future date above to check whether the venue is available.
+                    </small>
+                  )}
 
-                {availabilityError && (
-                  <div className="alert alert-danger small py-2 mb-3 d-flex justify-content-between align-items-center gap-2">
-                    <span>{availabilityError}</span>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-danger"
-                      onClick={() => setAvailabilityRetry((retry) => retry + 1)}
-                      disabled={checkingAvailability}
-                    >
-                      {checkingAvailability ? 'Checking…' : 'Retry'}
-                    </button>
-                  </div>
-                )}
+                  {availabilityStatus === 'checking' && (
+                    <div className="p-2 rounded-3 bg-white border small d-flex align-items-center justify-content-between" style={{ borderColor: 'var(--vv-border)' }}>
+                      <span style={{ color: 'var(--vv-text-muted)' }}>Checking live availability…</span>
+                      <span className="vv-status-badge vv-status-pending">Checking</span>
+                    </div>
+                  )}
 
-                <div className="row g-2 mb-3">
-                  <div className="col-6">
-                    <label className="form-label small fw-semibold">City *</label>
-                    <input type="text" name="city" className="form-control" value={enquiry.city} onChange={handleChange} required />
-                  </div>
-                  <div className="col-6">
-                    <label className="form-label small fw-semibold">Rooms Needed</label>
-                    <input type="number" name="numberOfRooms" className="form-control" min="0" value={enquiry.numberOfRooms} onChange={handleChange} />
-                  </div>
-                  <div className="col-12">
-                    <label className="form-label small fw-semibold">Budget Range</label>
-                    <select name="budget" className="form-select" value={enquiry.budget} onChange={handleChange}>
-                      <option value="Under ₹1,00,000">Under ₹1,00,000</option>
-                      <option value="₹1,00,000 – ₹3,00,000">₹1,00,000 – ₹3,00,000</option>
-                      <option value="₹3,00,000 – ₹5,00,000">₹3,00,000 – ₹5,00,000</option>
-                      <option value="₹5,00,000 – ₹10,00,000">₹5,00,000 – ₹10,00,000</option>
-                      <option value="Above ₹10,00,000">Above ₹10,00,000</option>
-                    </select>
-                  </div>
+                  {availabilityStatus === 'available' && (
+                    <div className="p-2 rounded-3 bg-white border small" style={{ borderColor: 'var(--vv-sage-deep)' }}>
+                      <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
+                        <strong style={{ color: 'var(--vv-sage-deep)' }}>
+                          {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </strong>
+                        <span className="vv-status-badge vv-status-available">Available</span>
+                      </div>
+                      <small style={{ color: 'var(--vv-text-muted)' }}>{availabilityReason}</small>
+                    </div>
+                  )}
+
+                  {availabilityStatus === 'unavailable' && (
+                    <div className="p-2 rounded-3 bg-white border border-danger-subtle small">
+                      <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
+                        <strong className="text-danger">
+                          {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </strong>
+                        <span className="vv-status-badge vv-status-unavailable">Blocked / Unavailable</span>
+                      </div>
+                      <small className="text-danger d-block">{availabilityReason}</small>
+                    </div>
+                  )}
+
+                  {availabilityStatus === 'error' && (
+                    <div className="alert alert-danger small py-2 mb-0 d-flex justify-content-between align-items-center gap-2">
+                      <span>{availabilityReason}</span>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-danger"
+                        onClick={() => setAvailabilityRetry((retry) => retry + 1)}
+                        disabled={checkingAvailability}
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
                 </div>
+              </div>
 
-                <div className="mb-3">
-                  <span className="form-label small fw-semibold d-block mb-1">Additional Services</span>
-                  <div className="d-flex flex-wrap gap-3 small">
-                    <label className="form-check-label d-inline-flex align-items-center gap-1">
-                      <input type="checkbox" name="cateringRequired" className="form-check-input" checked={enquiry.cateringRequired} onChange={handleChange} />
-                      Catering
-                    </label>
-                    <label className="form-check-label d-inline-flex align-items-center gap-1">
-                      <input type="checkbox" name="decorationRequired" className="form-check-input" checked={enquiry.decorationRequired} onChange={handleChange} />
-                      Decoration
-                    </label>
-                    <label className="form-check-label d-inline-flex align-items-center gap-1">
-                      <input type="checkbox" name="djRequired" className="form-check-input" checked={enquiry.djRequired} onChange={handleChange} />
-                      DJ / Music
-                    </label>
-                  </div>
-                </div>
-
-                <div className="mb-3">
-                  <label className="form-label small fw-semibold">Message to Venue</label>
-                  <textarea
-                    name="message"
-                    className="form-control"
-                    rows="3"
-                    maxLength="2000"
-                    placeholder="Share ceremony timings, mandap layout, or special requests…"
-                    value={enquiry.message}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="vv-btn-primary w-100 py-2"
-                  disabled={
-                    submitting ||
-                    checkingAvailability ||
-                    Boolean(availabilityError) ||
-                    availabilityByEvent.length !== schedule.length ||
-                    availabilityByEvent.some((item) => item.status !== 'available')
-                  }
-                >
-                  {submitting ? 'Sending Enquiry…' : 'Send Venue Enquiry'}
-                </button>
-              </form>
+              {/* STEP 2: Conditional Send Inquiry Action */}
+              <button
+                type="button"
+                className="vv-btn-primary w-100 py-2"
+                disabled={!selectedDate || checkingAvailability || availabilityStatus !== 'available'}
+                onClick={handleOpenInquiryForm}
+              >
+                {checkingAvailability ? 'Checking Date…' : 'Send Inquiry'}
+              </button>
+              <p className="small text-center mt-2 mb-0" style={{ color: 'var(--vv-text-muted)' }}>
+                {availabilityStatus === 'available'
+                  ? 'Click Send Inquiry to complete the 4-section inquiry form with your selected date.'
+                  : 'You can send an inquiry once an available date is selected.'}
+              </p>
             </aside>
           </div>
         </div>
@@ -789,7 +643,9 @@ export default function VenueDetailsPage() {
 
       {showEnquiryModal && (
         <VenueEnquiryModal
+          key={selectedDate || 'enquiry-modal'}
           venue={venue}
+          initialDate={selectedDate}
           onClose={() => setShowEnquiryModal(false)}
           onSuccess={() => {
             setShowEnquiryModal(false);

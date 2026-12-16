@@ -6,9 +6,12 @@ const User = require('../src/models/User');
 const Vendor = require('../src/models/Vendor');
 const Decorator = require('../src/models/Decorator');
 const DecoratorEnquiry = require('../src/models/DecoratorEnquiry');
+const VenueBooking = require('../src/models/VenueBooking');
 const Notification = require('../src/models/Notification');
+const { listAdminEnquiries } = require('../src/controllers/adminController');
 const {
   createDecorator,
+  updateDecorator,
   listAdminDecorators,
   moderateDecorator,
   listPublicDecorators,
@@ -18,6 +21,9 @@ const {
   getVendorEnquiries,
   getUserEnquiries,
   respondEnquiry,
+  sendQuotation,
+  respondToQuotationUser,
+  payAdvanceDeposit,
 } = require('../src/controllers/decoratorEnquiryController');
 
 const invoke = async (handler, req) => {
@@ -71,6 +77,23 @@ test('Wedding Decorator lifecycle: Vendor creation, Admin moderation, User disco
       isEmailVerified: true,
     });
 
+    const invalidCapacityRes = await invoke(createDecorator, {
+      user: { id: vendorUser._id.toString(), role: 'vendor' },
+      body: {
+        businessName: 'Dream Decor Events',
+        description: 'Wedding decoration services.',
+        contactNumber: '9876543210',
+        email: 'decorator.vendor@example.test',
+        city: 'Surat',
+        startingPrice: 75000,
+        decorationServices: ['Wedding Decoration'],
+        minGuests: 500,
+        maxGuests: 200,
+      },
+    });
+    assert.equal(invalidCapacityRes.statusCode, 400);
+    assert.match(invalidCapacityRes.body.errors.maxGuests, /greater than or equal/i);
+
     // TEST 1 — Vendor Creates Decorator Service
     const createRes = await invoke(createDecorator, {
       user: { id: vendorUser._id.toString(), role: 'vendor' },
@@ -93,6 +116,18 @@ test('Wedding Decorator lifecycle: Vendor creation, Admin moderation, User disco
         maxGuests: 1000,
         serviceAreas: ['Surat', 'Navsari'],
         coverImage: 'https://example.com/cover.jpg',
+        packages: [{
+          packageName: 'Floral Mandap Package',
+          price: 45000,
+          description: 'Mandap setup, floral backdrop',
+          includes: ['Mandap setup', 'Floral backdrop'],
+        }],
+        pdfBrochures: [{
+          category: 'Decoration Brochure',
+          title: 'Wedding Decor Collection',
+          fileUrl: 'https://example.com/wedding-decor.pdf',
+          fileName: 'wedding-decor.pdf',
+        }],
       },
     });
 
@@ -100,6 +135,29 @@ test('Wedding Decorator lifecycle: Vendor creation, Admin moderation, User disco
     assert.equal(createRes.body.success, true);
     assert.equal(createRes.body.data.approvalStatus, 'pending');
     const decoratorId = createRes.body.data._id.toString();
+
+    const updateRes = await invoke(updateDecorator, {
+      user: { id: vendorUser._id.toString(), role: 'vendor' },
+      params: { id: decoratorId },
+      body: {
+        businessName: createRes.body.data.businessName,
+        description: createRes.body.data.description,
+        contactNumber: createRes.body.data.contactNumber,
+        email: createRes.body.data.email,
+        city: createRes.body.data.city,
+        startingPrice: createRes.body.data.startingPrice,
+        decorationServices: createRes.body.data.decorationServices,
+        packages: createRes.body.data.packages,
+        pdfBrochures: [{
+          category: 'Decoration Brochure',
+          title: 'Updated Wedding Decor Collection',
+          fileUrl: 'https://example.com/updated-wedding-decor.pdf',
+          fileName: 'updated-wedding-decor.pdf',
+        }],
+      },
+    });
+    assert.equal(updateRes.statusCode, 200);
+    assert.equal(updateRes.body.data.pdfBrochures[0].title, 'Updated Wedding Decor Collection');
 
     // TEST 2 — Public search should NOT show pending decorator
     const publicPreRes = await invoke(listPublicDecorators, { query: {} });
@@ -122,6 +180,12 @@ test('Wedding Decorator lifecycle: Vendor creation, Admin moderation, User disco
     const publicPostRes = await invoke(listPublicDecorators, { query: { city: 'Surat' } });
     assert.equal(publicPostRes.body.data.length, 1);
     assert.equal(publicPostRes.body.data[0].businessName, 'Dream Decor Events');
+    assert.deepEqual(publicPostRes.body.data[0].decorationServices, ['Wedding Decoration', 'Mandap Decoration', 'Stage Decoration', 'Floral Decoration']);
+    assert.deepEqual(publicPostRes.body.data[0].decorationStyles, ['Luxury', 'Traditional', 'Floral']);
+    assert.deepEqual(publicPostRes.body.data[0].eventTypes, ['Wedding', 'Reception', 'Engagement']);
+    assert.equal(publicPostRes.body.data[0].pdfBrochures[0].title, 'Updated Wedding Decor Collection');
+    assert.equal(publicPostRes.body.data[0].packages[0].price, 45000);
+    assert.deepEqual(publicPostRes.body.data[0].packages[0].includes, ['Mandap setup', 'Floral backdrop']);
 
     const eventDates = [dateAfterDays(30), dateAfterDays(31), dateAfterDays(32)];
     const eventSchedule = [
@@ -233,6 +297,65 @@ test('Wedding Decorator lifecycle: Vendor creation, Admin moderation, User disco
     assert.equal(userEnquiriesRes.body.data[0].status, 'responded');
     assert.equal(userEnquiriesRes.body.data[0].eventSchedule.length, 3);
     assert.equal(userEnquiriesRes.body.data[0].eventSchedule[2].eventType, 'Reception');
+
+    const quotationRes = await invoke(sendQuotation, {
+      user: { id: vendorUser._id.toString(), role: 'vendor' },
+      params: { id: enquiryId },
+      body: {
+        baseDecorationPrice: 100000,
+        gstPercentage: 18,
+        discountPercentage: 10,
+        advancePercentage: 30,
+        paymentTerms: '40% advance, balance before event setup.',
+        cancellationTerms: 'Refunds available for cancellations made 30 days before the event.',
+        vendorNotes: 'Includes floral styling and setup coordination.',
+        availabilityStatus: 'available',
+      },
+    });
+    assert.equal(quotationRes.statusCode, 200);
+    assert.equal(quotationRes.body.data.quotation.tax, 18000);
+    assert.equal(quotationRes.body.data.quotation.gstPercentage, 18);
+    assert.equal(quotationRes.body.data.quotation.discount, 11800);
+    assert.equal(quotationRes.body.data.quotation.discountPercentage, 10);
+    assert.equal(quotationRes.body.data.quotation.estimatedTotal, 106200);
+    assert.equal(quotationRes.body.data.quotation.grandTotalAmount, 118000);
+    assert.equal(quotationRes.body.data.quotation.finalPayableAmountAfterDiscount, 106200);
+    assert.equal(quotationRes.body.data.quotation.paymentTerms, '40% advance, balance before event setup.');
+    assert.equal(quotationRes.body.data.quotation.cancellationTerms, 'Refunds available for cancellations made 30 days before the event.');
+    assert.equal(quotationRes.body.data.quotation.vendorNotes, 'Includes floral styling and setup coordination.');
+
+    const acceptQuotationRes = await invoke(respondToQuotationUser, {
+      user: { id: customerUser._id.toString(), role: 'user' },
+      params: { id: enquiryId },
+      body: { action: 'accept' },
+    });
+    assert.equal(acceptQuotationRes.statusCode, 200);
+    assert.equal(acceptQuotationRes.body.data.status, 'accepted');
+    assert.ok(acceptQuotationRes.body.data.bookingId);
+    const linkedBooking = await VenueBooking.findById(acceptQuotationRes.body.data.bookingId);
+    assert.equal(linkedBooking.quotation.cancellationTerms, 'Refunds available for cancellations made 30 days before the event.');
+
+    const adminPendingRes = await invoke(listAdminEnquiries, { query: { type: 'decorator' } });
+    const adminPendingRow = adminPendingRes.body.data.find((item) => item._id.toString() === enquiryId);
+    assert.equal(adminPendingRow.workflowStage, 'Accepted');
+    assert.equal(adminPendingRow.financialSummary.depositStatus, 'Due / Accepted');
+
+    const advancePaymentRes = await invoke(payAdvanceDeposit, {
+      user: { id: customerUser._id.toString(), role: 'user' },
+      params: { id: enquiryId },
+      body: { paymentMethod: 'UPI', paymentReference: 'DECOR-ADVANCE-001' },
+    });
+    assert.equal(advancePaymentRes.statusCode, 410);
+
+    const createdBooking = await VenueBooking.findOne({ enquiryId });
+    assert.equal(createdBooking.status, 'accepted');
+    assert.equal(createdBooking.advancePaid, false);
+
+    const adminPaidRes = await invoke(listAdminEnquiries, { query: { type: 'decorator' } });
+    const adminPaidRow = adminPaidRes.body.data.find((item) => item._id.toString() === enquiryId);
+    assert.equal(adminPaidRow.status, 'accepted');
+    assert.equal(adminPaidRow.workflowStage, 'Accepted');
+    assert.equal(adminPaidRow.financialSummary.depositStatus, 'Due / Accepted');
 
     // TEST 8 — Admin Rejection Flow with Reason
     const rejectRes = await invoke(moderateDecorator, {

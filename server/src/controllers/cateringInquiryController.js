@@ -5,6 +5,11 @@ const Notification = require('../models/Notification');
 const User = require('../models/User');
 const Vendor = require('../models/Vendor');
 const { calculateQuotation } = require('../utils/quotationCalculator');
+const {
+  notifyEnquiryEvent,
+  buildQuotationFinancials,
+  formatDate: formatEmailDate,
+} = require('../utils/notificationEmailService');
 
 const respondError = (res, status, message) => res.status(status).json({ success: false, message });
 const isObjectId = (value) => mongoose.isValidObjectId(value);
@@ -48,6 +53,9 @@ const createInquiry = async (req, res, next) => {
 
     const catering = await Catering.findById(cateringId);
     if (!catering) return respondError(res, 404, 'Catering service not found.');
+    if (catering.approvalStatus !== 'approved' || !catering.isActive) {
+      return respondError(res, 409, 'This catering service is not currently accepting inquiries.');
+    }
 
     const finalGuestCount = Number(guestCount || totalGuestCount || 100);
 
@@ -177,6 +185,32 @@ const createInquiry = async (req, res, next) => {
       recipient: catering.vendor,
       recipientRole: 'vendor',
       message: `New catering enquiry received from ${derivedName} for ${catering.companyName} (${processedSchedule.length} event${processedSchedule.length > 1 ? 's' : ''}${parsedTasting.requested ? ' with Food Tasting Request' : ''}).`,
+    });
+
+    await notifyEnquiryEvent({
+      serviceType: 'catering',
+      record: inquiry,
+      serviceName: catering.companyName,
+      serviceLocation: [catering.area, catering.city].filter(Boolean).join(', '),
+      eventType: parsedTasting.requested ? 'catering_enquiry_with_tasting' : 'catering_enquiry_created',
+      category: parsedTasting.requested ? 'Catering Enquiry & Tasting Request' : 'Catering Enquiry',
+      title: parsedTasting.requested ? 'New Catering Enquiry & Food Tasting Request' : 'New Catering Enquiry Received',
+      customerMessage: `Your catering enquiry for ${catering.companyName} has been submitted (${processedSchedule.length} event${processedSchedule.length > 1 ? 's' : ''})${parsedTasting.requested ? ` with a food tasting request on ${formatEmailDate(parsedTasting.preferredDate)} ${parsedTasting.preferredTime || ''}` : ''}.`,
+      vendorMessage: `You received a new catering enquiry from ${derivedName} for ${catering.companyName} (${processedSchedule.length} event${processedSchedule.length > 1 ? 's' : ''}).`,
+      adminMessage: `New catering enquiry submitted by ${derivedName} for ${catering.companyName}.`,
+      statusLabel: parsedTasting.requested ? 'Tasting Requested' : 'Enquiry Pending',
+      extraDetails: parsedTasting.requested
+        ? [
+            { label: 'Requested Tasting Date', value: formatEmailDate(parsedTasting.preferredDate) },
+            ...(parsedTasting.preferredTime ? [{ label: 'Tasting Time', value: parsedTasting.preferredTime }] : []),
+          ]
+        : [],
+      noteTitle: message ? 'Customer Notes' : '',
+      noteText: message,
+      includeCustomer: true,
+      includeVendor: true,
+      includeAdmin: true,
+      dedupPrefix: `catering_enquiry_created:${inquiry._id}`,
     });
 
     return res.status(201).json({ success: true, message: 'Catering enquiry submitted successfully.', data: inquiry });
@@ -323,6 +357,21 @@ const respondEnquiry = async (req, res, next) => {
       message: `${inquiry.catering?.companyName || 'Caterer'} responded to your catering enquiry.`,
     });
 
+    await notifyEnquiryEvent({
+      serviceType: 'catering',
+      record: inquiry,
+      serviceName: inquiry.catering?.companyName || 'Caterer',
+      eventType: 'catering_enquiry_responded',
+      category: 'Catering Enquiry Update',
+      title: 'Caterer Responded to Your Enquiry',
+      customerMessage: `${inquiry.catering?.companyName || 'Your caterer'} responded to your catering enquiry (${inquiry.response?.availabilityStatus?.replace('_', ' ') || 'Responded'}).`,
+      statusLabel: inquiry.response?.availabilityStatus || 'Responded',
+      financials: inquiry.response?.estimatedPrice ? { totalAmount: inquiry.response.estimatedPrice, guestCount: inquiry.guestCount } : null,
+      noteTitle: vendorMessage ? 'Caterer Message' : '',
+      noteText: vendorMessage,
+      includeCustomer: true,
+    });
+
     return res.json({ success: true, message: 'Catering response sent successfully.', data: inquiry });
   } catch (error) {
     return next(error);
@@ -340,6 +389,7 @@ const sendQuotation = async (req, res, next) => {
       customCharges,
       customChargeDetails,
       tax,
+      gstPercentage,
       discount,
       advancePercentage,
       validUntil,
@@ -355,8 +405,8 @@ const sendQuotation = async (req, res, next) => {
     let effectiveBase = Number(basePackagePrice || 0);
     if (mealCategoryPrices && typeof mealCategoryPrices === 'object') {
       if (Array.isArray(mealCategoryPrices) && mealCategoryPrices.length > 0) {
-        const categorySum = mealCategoryPrices.reduce((sum, item) => sum + Number(item.total || (Number(item.pricePerPlate || 0) * Number(item.guestCount || finalizedGuestCount || 100))), 0);
-        if (categorySum > 0) effectiveBase = categorySum;
+        const categorySum = mealCategoryPrices.reduce((sum, item) => sum + Number(item.total ?? (Number(item.pricePerPlate || 0) * Number(item.guestCount || finalizedGuestCount || 100))), 0);
+        if (categorySum >= 0) effectiveBase = categorySum;
       } else if (!Array.isArray(mealCategoryPrices)) {
         const perPlateTotal = Object.values(mealCategoryPrices).reduce((sum, val) => sum + Number(val || 0), 0);
         const count = Number(finalizedGuestCount || inquiry.guestCount || 100);
@@ -369,6 +419,7 @@ const sendQuotation = async (req, res, next) => {
       eventsBreakdown,
       additionalServiceCharges: customCharges || 0,
       tax,
+      gstPercentage: gstPercentage !== undefined ? gstPercentage : (tax === undefined ? 0 : undefined),
       discount,
       advancePercentage,
     });
@@ -405,6 +456,23 @@ const sendQuotation = async (req, res, next) => {
       message: `${inquiry.catering?.companyName || 'Caterer'} sent a formal quotation (Total: ₹${calculated.totalEstimatedAmount.toLocaleString('en-IN')}).`,
     });
 
+    await notifyEnquiryEvent({
+      serviceType: 'catering',
+      record: inquiry,
+      serviceName: inquiry.catering?.companyName || 'Caterer',
+      eventType: 'catering_quotation_sent',
+      category: 'Catering Quotation',
+      title: 'New Catering Quotation Received',
+      customerMessage: `${inquiry.catering?.companyName || 'Your caterer'} sent you a formal catering quotation. Review per-plate & package pricing and accept in Wedora.`,
+      adminMessage: `Formal catering quotation sent by ${inquiry.catering?.companyName || 'Caterer'} (Total: ₹${calculated.totalEstimatedAmount.toLocaleString('en-IN')}).`,
+      statusLabel: 'Quotation Sent',
+      financials: buildQuotationFinancials(inquiry.quotation, inquiry.quotation.finalizedGuestCount || inquiry.guestCount),
+      noteTitle: vendorNotes || vendorMessage ? 'Caterer Notes' : '',
+      noteText: vendorNotes || vendorMessage || '',
+      includeCustomer: true,
+      includeAdmin: true,
+    });
+
     return res.json({ success: true, message: 'Catering quotation sent successfully.', data: inquiry });
   } catch (error) {
     return next(error);
@@ -414,7 +482,15 @@ const sendQuotation = async (req, res, next) => {
 const vendorTastingAction = async (req, res, next) => {
   try {
     if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid inquiry ID.');
-    const { action, rescheduleDate, rescheduleTime, rescheduleNote } = req.body;
+    const {
+      action,
+      rescheduleDate,
+      rescheduleTime,
+      rescheduleNote,
+      vendorResponseMessage,
+      customMenuDetails,
+      customMenuPdfs,
+    } = req.body;
 
     const inquiry = await CateringInquiry.findOne({ _id: req.params.id, vendor: req.user.id }).populate('catering', 'companyName');
     if (!inquiry) return respondError(res, 404, 'Catering enquiry not found.');
@@ -422,6 +498,23 @@ const vendorTastingAction = async (req, res, next) => {
     if (!inquiry.tastingRequest) {
       inquiry.tastingRequest = { requested: true, status: 'requested' };
     }
+    if (customMenuPdfs !== undefined && !Array.isArray(customMenuPdfs)) {
+      return respondError(res, 400, 'Custom menu PDFs must be provided as a list.');
+    }
+    if (customMenuPdfs?.length > 10) {
+      return respondError(res, 400, 'You can attach up to 10 custom menu PDFs.');
+    }
+
+    inquiry.tastingRequest.vendorResponseMessage = vendorResponseMessage || rescheduleNote || '';
+    inquiry.tastingRequest.customMenuDetails = customMenuDetails || '';
+    inquiry.tastingRequest.customMenuPdfs = (customMenuPdfs || [])
+      .filter((menu) => menu && typeof menu.fileUrl === 'string' && menu.fileUrl.trim())
+      .map((menu) => ({
+        category: menu.category || 'Custom Menu',
+        title: menu.title || menu.fileName || 'Custom Catering Menu',
+        fileUrl: menu.fileUrl.trim(),
+        fileName: menu.fileName || '',
+      }));
 
     if (action === 'accept') {
       inquiry.tastingRequest.status = 'accepted';
@@ -435,7 +528,27 @@ const vendorTastingAction = async (req, res, next) => {
       await Notification.create({
         recipient: inquiry.user,
         recipientRole: 'user',
-        message: `${inquiry.catering?.companyName || 'Caterer'} accepted your food tasting request!`,
+        message: `${inquiry.catering?.companyName || 'Caterer'} confirmed your food tasting request.${inquiry.tastingRequest.vendorResponseMessage ? ` ${inquiry.tastingRequest.vendorResponseMessage}` : ''}`,
+      });
+
+      await notifyEnquiryEvent({
+        serviceType: 'catering',
+        record: inquiry,
+        serviceName: inquiry.catering?.companyName || 'Caterer',
+        eventType: 'catering_tasting_accepted',
+        category: 'Food Tasting Scheduled',
+        title: 'Food Tasting Request Confirmed',
+        customerMessage: `${inquiry.catering?.companyName || 'Your caterer'} confirmed your food tasting session.`,
+        adminMessage: `Catering food tasting scheduled for ${inquiry.catering?.companyName || 'Caterer'}.`,
+        statusLabel: 'Tasting Scheduled',
+        extraDetails: [
+          ...(inquiry.tastingDate ? [{ label: 'Tasting Date', value: formatEmailDate(inquiry.tastingDate) }] : []),
+          ...(inquiry.tastingRequest?.preferredTime ? [{ label: 'Tasting Time', value: inquiry.tastingRequest.preferredTime }] : []),
+        ],
+        noteTitle: inquiry.tastingRequest?.vendorResponseMessage ? 'Caterer Message' : '',
+        noteText: inquiry.tastingRequest?.vendorResponseMessage || '',
+        includeCustomer: true,
+        includeAdmin: true,
       });
 
       return res.json({ success: true, message: 'Food tasting request accepted.', data: inquiry });
@@ -452,7 +565,25 @@ const vendorTastingAction = async (req, res, next) => {
       await Notification.create({
         recipient: inquiry.user,
         recipientRole: 'user',
-        message: `${inquiry.catering?.companyName || 'Caterer'} proposed rescheduling your food tasting session to ${new Date(rescheduleDate).toLocaleDateString()} ${rescheduleTime || ''}.`,
+        message: `${inquiry.catering?.companyName || 'Caterer'} proposed rescheduling your food tasting session to ${new Date(rescheduleDate).toLocaleDateString()} ${rescheduleTime || ''}.${inquiry.tastingRequest.vendorResponseMessage ? ` ${inquiry.tastingRequest.vendorResponseMessage}` : ''}`,
+      });
+
+      await notifyEnquiryEvent({
+        serviceType: 'catering',
+        record: inquiry,
+        serviceName: inquiry.catering?.companyName || 'Caterer',
+        eventType: 'catering_tasting_rescheduled',
+        category: 'Food Tasting Reschedule',
+        title: 'New Food Tasting Date Proposed',
+        customerMessage: `${inquiry.catering?.companyName || 'Your caterer'} proposed a new date for your food tasting session. Please confirm or respond in Wedora.`,
+        statusLabel: 'Reschedule Proposed',
+        extraDetails: [
+          { label: 'Proposed Date', value: formatEmailDate(rescheduleDate) },
+          ...(rescheduleTime ? [{ label: 'Proposed Time', value: rescheduleTime }] : []),
+        ],
+        noteTitle: rescheduleNote || inquiry.tastingRequest?.vendorResponseMessage ? 'Reschedule Note' : '',
+        noteText: [rescheduleNote, inquiry.tastingRequest?.vendorResponseMessage].filter(Boolean).join('\n'),
+        includeCustomer: true,
       });
 
       return res.json({ success: true, message: 'Reschedule request sent to customer.', data: inquiry });
@@ -464,7 +595,21 @@ const vendorTastingAction = async (req, res, next) => {
       await Notification.create({
         recipient: inquiry.user,
         recipientRole: 'user',
-        message: `${inquiry.catering?.companyName || 'Caterer'} cannot accommodate the requested tasting date.`,
+        message: `${inquiry.catering?.companyName || 'Caterer'} declined your food tasting request.${inquiry.tastingRequest.vendorResponseMessage ? ` ${inquiry.tastingRequest.vendorResponseMessage}` : ''}`,
+      });
+
+      await notifyEnquiryEvent({
+        serviceType: 'catering',
+        record: inquiry,
+        serviceName: inquiry.catering?.companyName || 'Caterer',
+        eventType: 'catering_tasting_rejected',
+        category: 'Food Tasting Update',
+        title: 'Food Tasting Request Declined',
+        customerMessage: `${inquiry.catering?.companyName || 'The caterer'} could not accommodate the requested tasting slot.`,
+        statusLabel: 'Rejected',
+        noteTitle: inquiry.tastingRequest?.vendorResponseMessage ? 'Caterer Message' : '',
+        noteText: inquiry.tastingRequest?.vendorResponseMessage || '',
+        includeCustomer: true,
       });
 
       return res.json({ success: true, message: 'Tasting request declined.', data: inquiry });
@@ -499,16 +644,95 @@ const userTastingAction = async (req, res, next) => {
         message: `Customer accepted the rescheduled food tasting on ${new Date(inquiry.tastingDate).toLocaleDateString()} ${inquiry.tastingRequest.preferredTime || ''}.`,
       });
 
+      await notifyEnquiryEvent({
+        serviceType: 'catering',
+        record: inquiry,
+        serviceName: inquiry.catering?.companyName || 'Caterer',
+        eventType: 'catering_tasting_reschedule_accepted',
+        category: 'Food Tasting Confirmed',
+        title: 'Customer Confirmed Rescheduled Food Tasting',
+        vendorMessage: `Customer accepted the rescheduled tasting slot on ${formatEmailDate(inquiry.tastingDate)} ${inquiry.tastingRequest?.preferredTime || ''}.`,
+        adminMessage: `Customer accepted rescheduled tasting for ${inquiry.catering?.companyName || 'Caterer'}.`,
+        statusLabel: 'Tasting Scheduled',
+        extraDetails: [
+          { label: 'Confirmed Date', value: formatEmailDate(inquiry.tastingDate) },
+          ...(inquiry.tastingRequest?.preferredTime ? [{ label: 'Time', value: inquiry.tastingRequest.preferredTime }] : []),
+        ],
+        includeVendor: true,
+        includeAdmin: true,
+      });
+
       return res.json({ success: true, message: 'Rescheduled tasting accepted and confirmed.', data: inquiry });
     } else if (action === 'reject') {
       inquiry.tastingRequest.status = 'rejected';
       inquiry.tastingStatus = 'rejected';
       await inquiry.save();
 
+      await Notification.create({
+        recipient: inquiry.vendor,
+        recipientRole: 'vendor',
+        message: 'Customer declined the proposed rescheduled food tasting date.',
+      });
+
+      await notifyEnquiryEvent({
+        serviceType: 'catering',
+        record: inquiry,
+        serviceName: inquiry.catering?.companyName || 'Caterer',
+        eventType: 'catering_tasting_reschedule_rejected',
+        category: 'Food Tasting Update',
+        title: 'Rescheduled Food Tasting Declined',
+        vendorMessage: 'Customer declined the proposed rescheduled food tasting date.',
+        statusLabel: 'Rejected',
+        includeVendor: true,
+      });
+
       return res.json({ success: true, message: 'Rescheduled tasting declined.', data: inquiry });
     }
 
     return respondError(res, 400, 'Invalid user tasting action.');
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const requestFinalQuotation = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid inquiry ID.');
+
+    const inquiry = await CateringInquiry.findOne({ _id: req.params.id, user: req.user.id })
+      .populate('catering', 'companyName');
+    if (!inquiry) return respondError(res, 404, 'Catering enquiry not found.');
+    if (!['accepted', 'tasting_ok'].includes(inquiry.tastingRequest?.status)) {
+      return respondError(res, 409, 'The tasting must be confirmed before requesting a final quotation.');
+    }
+    if (inquiry.quotation) {
+      return respondError(res, 409, 'A final quotation has already been sent.');
+    }
+    if (inquiry.finalQuotationRequestedAt) {
+      return res.json({ success: true, message: 'Final quotation request already sent.', data: inquiry });
+    }
+
+    inquiry.finalQuotationRequestedAt = new Date();
+    await inquiry.save();
+    await Notification.create({
+      recipient: inquiry.vendor,
+      recipientRole: 'vendor',
+      message: `Customer requested a final catering quotation for ${inquiry.catering?.companyName || 'your catering service'}.`,
+    });
+
+    await notifyEnquiryEvent({
+      serviceType: 'catering',
+      record: inquiry,
+      serviceName: inquiry.catering?.companyName || 'Caterer',
+      eventType: 'catering_final_quotation_requested',
+      category: 'Final Quotation Request',
+      title: 'Customer Requested Final Catering Quotation',
+      vendorMessage: `The customer confirmed tasting progress and requested a final catering quotation for ${inquiry.catering?.companyName || 'your catering service'}.`,
+      statusLabel: 'Quotation Requested',
+      includeVendor: true,
+    });
+
+    return res.json({ success: true, message: 'Final quotation request sent to the caterer.', data: inquiry });
   } catch (error) {
     return next(error);
   }
@@ -559,6 +783,20 @@ const markTastingOk = async (req, res, next) => {
       recipient,
       recipientRole,
       message: `${senderTitle} confirmed "Testing OK" for the catering session!`,
+    });
+
+    await notifyEnquiryEvent({
+      serviceType: 'catering',
+      record: inquiry,
+      serviceName: inquiry.catering?.companyName || 'Caterer',
+      eventType: 'catering_testing_ok',
+      category: 'Food Tasting Approved',
+      title: 'Catering Food Tasting Marked "Testing OK"',
+      customerMessage: isVendor ? `${senderTitle} marked the food tasting session as "Testing OK".` : '',
+      vendorMessage: !isVendor ? 'Customer confirmed "Testing OK" for the food tasting session and is ready for next steps.' : '',
+      statusLabel: 'Testing OK',
+      includeCustomer: isVendor,
+      includeVendor: !isVendor,
     });
 
     return res.json({
@@ -614,7 +852,68 @@ const updateInquiryStatus = async (req, res, next) => {
       message: `User updated status to ${targetStatus.replace('_', ' ')} for ${inquiry.catering?.companyName || 'Catering'} enquiry.`,
     });
 
+    const catName = inquiry.catering?.companyName || 'Catering';
+    await notifyEnquiryEvent({
+      serviceType: 'catering',
+      record: inquiry,
+      serviceName: catName,
+      eventType: `catering_status_${targetStatus}`,
+      category: targetStatus === 'cancelled' ? 'Booking Cancelled' : 'Catering Enquiry Update',
+      title: `Catering Status Updated: ${targetStatus.replace('_', ' ')}`,
+      customerMessage: `Your status update (${targetStatus.replace('_', ' ')}) for ${catName} has been recorded.`,
+      vendorMessage: `Customer updated catering enquiry status for ${catName} to "${targetStatus.replace('_', ' ')}".`,
+      adminMessage: `Customer updated ${catName} catering status to ${targetStatus.replace('_', ' ')}.`,
+      statusLabel: targetStatus,
+      financials: inquiry.quotation ? buildQuotationFinancials(inquiry.quotation, inquiry.quotation.finalizedGuestCount || inquiry.guestCount) : null,
+      noteTitle: reason || revisionNotes ? 'Details / Notes' : '',
+      noteText: reason || revisionNotes || '',
+      includeCustomer: ['accepted', 'cancelled', 'rejected'].includes(targetStatus),
+      includeVendor: true,
+      includeAdmin: ['accepted', 'cancelled', 'rejected'].includes(targetStatus),
+    });
+
     return res.json({ success: true, message: `Inquiry ${targetStatus} successfully.`, data: inquiry });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const completeCateringInquiry = async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return respondError(res, 400, 'Invalid inquiry ID.');
+    const inquiry = await CateringInquiry.findOne({ _id: req.params.id, vendor: req.user.id })
+      .populate('catering', 'companyName');
+    if (!inquiry) return respondError(res, 404, 'Catering inquiry not found.');
+
+    if (!inquiry.advancePaid || !['confirmed', 'advance_paid'].includes(inquiry.status)) {
+      return respondError(res, 400, 'Only confirmed catering bookings can be marked as completed.');
+    }
+
+    inquiry.status = 'completed';
+    inquiry.completedAt = new Date();
+    await inquiry.save();
+
+    await Notification.create({
+      recipient: inquiry.user,
+      recipientRole: 'user',
+      message: `Catering service with ${inquiry.catering?.companyName || 'your caterer'} has been marked as completed.`,
+    });
+
+    await notifyEnquiryEvent({
+      serviceType: 'catering',
+      record: inquiry,
+      serviceName: inquiry.catering?.companyName || 'Caterer',
+      eventType: 'catering_completed',
+      category: 'Catering Completed',
+      title: 'Catering Service Completed',
+      customerMessage: `Your catering service with ${inquiry.catering?.companyName || 'your caterer'} has been marked as completed. Thank you for choosing Wedora!`,
+      adminMessage: `Catering service with ${inquiry.catering?.companyName || 'Caterer'} marked completed.`,
+      statusLabel: 'Completed',
+      includeCustomer: true,
+      includeAdmin: true,
+    });
+
+    return res.json({ success: true, message: 'Catering booking marked as completed.', data: inquiry });
   } catch (error) {
     return next(error);
   }
@@ -630,8 +929,10 @@ module.exports = {
   sendQuotation,
   vendorTastingAction,
   userTastingAction,
+  requestFinalQuotation,
   markTastingOk,
   requestVendorCateringTasting,
   confirmUserCateringTasting,
   updateInquiryStatus,
+  completeCateringInquiry,
 };

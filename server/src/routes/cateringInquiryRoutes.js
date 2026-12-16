@@ -9,10 +9,12 @@ const {
   sendQuotation,
   vendorTastingAction,
   userTastingAction,
+  requestFinalQuotation,
   markTastingOk,
   requestVendorCateringTasting,
   confirmUserCateringTasting,
   updateInquiryStatus,
+  completeCateringInquiry,
 } = require('../controllers/cateringInquiryController');
 const { authMiddleware, authorizeRoles } = require('../middleware/authMiddleware');
 
@@ -25,6 +27,7 @@ router.patch('/user/:id/status', authMiddleware, authorizeRoles('user', 'vendor'
 router.post('/:id/quotation-response', authMiddleware, authorizeRoles('user', 'vendor'), updateInquiryStatus);
 router.patch('/user/:id/tasting', authMiddleware, authorizeRoles('user', 'vendor'), confirmUserCateringTasting);
 router.patch('/user/:id/tasting-action', authMiddleware, authorizeRoles('user', 'vendor'), userTastingAction);
+router.post('/user/:id/final-quotation-request', authMiddleware, authorizeRoles('user'), requestFinalQuotation);
 router.patch('/user/:id/tasting-ok', authMiddleware, authorizeRoles('user', 'vendor'), markTastingOk);
 
 // Vendor routes
@@ -36,6 +39,7 @@ router.patch('/vendor/:id/quotation', authMiddleware, authorizeRoles('vendor'), 
 router.patch('/vendor/:id/tasting', authMiddleware, authorizeRoles('vendor'), requestVendorCateringTasting);
 router.patch('/vendor/:id/tasting-action', authMiddleware, authorizeRoles('vendor'), vendorTastingAction);
 router.patch('/vendor/:id/tasting-ok', authMiddleware, authorizeRoles('vendor'), markTastingOk);
+router.patch('/vendor/:id/complete', authMiddleware, authorizeRoles('vendor'), completeCateringInquiry);
 
 // Admin routes
 router.get('/admin', authMiddleware, authorizeRoles('admin'), getAdminInquiries);

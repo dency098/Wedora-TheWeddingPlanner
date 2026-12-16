@@ -119,28 +119,19 @@ export default function UserPortalLayout({ children, pageTitle = '' }) {
               end
               className={({ isActive }) => `vv-sidebar-link ${isActive ? 'active' : ''}`}
             >
-              <span className="d-inline-flex align-items-center gap-2">
-                <FeatherIcon name="sliders" size={16} />
-                <span>Overview</span>
-              </span>
+              <span>Overview</span>
             </NavLink>
             <NavLink
               to="/user/explore"
               className={({ isActive }) => `vv-sidebar-link ${isActive ? 'active' : ''}`}
             >
-              <span className="d-inline-flex align-items-center gap-2">
-                <FeatherIcon name="grid" size={16} />
-                <span>Explore Services</span>
-              </span>
+              <span>Explore Services</span>
             </NavLink>
             <NavLink
               to="/user/wedding"
               className={({ isActive }) => `vv-sidebar-link ${isActive ? 'active' : ''}`}
             >
-              <span className="d-inline-flex align-items-center gap-2">
-                <FeatherIcon name="heart" size={16} />
-                <span>My Wedding</span>
-              </span>
+              <span>My Wedding</span>
             </NavLink>
 
             <div className="vv-nav-group-label">MANAGE</div>
@@ -156,10 +147,7 @@ export default function UserPortalLayout({ children, pageTitle = '' }) {
                 }`
               }
             >
-              <span className="d-inline-flex align-items-center gap-2">
-                <FeatherIcon name="calendar" size={16} />
-                <span>My Bookings</span>
-              </span>
+              <span>My Bookings</span>
             </NavLink>
             <NavLink
               to="/user/enquiries"
@@ -169,19 +157,13 @@ export default function UserPortalLayout({ children, pageTitle = '' }) {
                 }`
               }
             >
-              <span className="d-inline-flex align-items-center gap-2">
-                <FeatherIcon name="inbox" size={16} />
-                <span>My Enquiries</span>
-              </span>
+              <span>My Enquiries</span>
             </NavLink>
             <NavLink
               to="/user/budget"
               className={({ isActive }) => `vv-sidebar-link ${isActive ? 'active' : ''}`}
             >
-              <span className="d-inline-flex align-items-center gap-2">
-                <FeatherIcon name="file-text" size={16} />
-                <span>Budget &amp; Quotations</span>
-              </span>
+              <span>Budget &amp; Quotations</span>
             </NavLink>
             <NavLink
               to="/user/notifications"
@@ -199,27 +181,18 @@ export default function UserPortalLayout({ children, pageTitle = '' }) {
               to="/user/profile"
               className={({ isActive }) => `vv-sidebar-link ${isActive ? 'active' : ''}`}
             >
-              <span className="d-inline-flex align-items-center gap-2">
-                <FeatherIcon name="user" size={16} />
-                <span>My Profile</span>
-              </span>
+              <span>My Profile</span>
             </NavLink>
             <NavLink
               to="/user/settings"
               className={({ isActive }) => `vv-sidebar-link ${isActive ? 'active' : ''}`}
             >
-              <span className="d-inline-flex align-items-center gap-2">
-                <FeatherIcon name="settings" size={16} />
-                <span>Settings</span>
-              </span>
+              <span>Settings</span>
             </NavLink>
 
             <div className="mt-auto pt-3 border-top" style={{ borderColor: 'rgba(217, 164, 184, 0.2)' }}>
               <button type="button" className="vv-sidebar-link vv-sidebar-link--logout" onClick={handleLogout}>
-                <span className="d-inline-flex align-items-center gap-2">
-                  <FeatherIcon name="log-out" size={16} />
-                  <span>Logout</span>
-                </span>
+                <span>Logout</span>
               </button>
             </div>
           </nav>

@@ -1,5 +1,4 @@
 import axios from 'axios';
-import api from './api';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
@@ -32,6 +31,10 @@ export const vendorTastingAction = (id, data) => axios.patch(`${API_URL}/caterin
 
 export const userTastingAction = (id, data) => axios.patch(`${API_URL}/catering-inquiries/user/${id}/tasting-action`, data, { withCredentials: true }).then((res) => res.data).catch(handleError);
 
+export const requestCateringFinalQuotation = (id) => axios.post(`${API_URL}/catering-inquiries/user/${id}/final-quotation-request`, {}, { withCredentials: true }).then((res) => res.data).catch(handleError);
+
 export const markVendorTastingOk = (id) => axios.patch(`${API_URL}/catering-inquiries/vendor/${id}/tasting-ok`, {}, { withCredentials: true }).then((res) => res.data).catch(handleError);
 
 export const markUserTastingOk = (id) => axios.patch(`${API_URL}/catering-inquiries/user/${id}/tasting-ok`, {}, { withCredentials: true }).then((res) => res.data).catch(handleError);
+
+export const completeCateringInquiry = (id) => axios.patch(`${API_URL}/catering-inquiries/vendor/${id}/complete`, {}, { withCredentials: true }).then((res) => res.data).catch(handleError);

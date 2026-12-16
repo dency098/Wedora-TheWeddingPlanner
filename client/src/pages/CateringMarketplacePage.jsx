@@ -5,6 +5,9 @@ import WedoraPageBanner from '../components/user/WedoraPageBanner';
 import { useAuth } from '../context/useAuth';
 import { getPublicCatering } from '../services/cateringService';
 import CateringEnquiryModal from '../components/CateringEnquiryModal';
+import CateringImage from '../components/CateringImage';
+import PdfPreviewModal from '../components/PdfPreviewModal';
+import { downloadPdf } from '../utils/pdfViewer';
 
 const formatPrice = (value) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
@@ -18,6 +21,7 @@ export default function CateringMarketplacePage() {
 
   const [selectedEnquiryCatering, setSelectedEnquiryCatering] = useState(null);
   const [viewingDetailsCatering, setViewingDetailsCatering] = useState(null);
+  const [activePdfPreview, setActivePdfPreview] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -79,7 +83,13 @@ export default function CateringMarketplacePage() {
           <div className="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
             {caterings.map((cater) => (
               <div className="col" key={cater._id}>
-                <article className="vv-card vv-card-hover h-100 p-4 d-flex flex-column">
+                <article className="vv-card vv-card-hover h-100 p-0 d-flex flex-column overflow-hidden catering-market-card">
+                  <CateringImage
+                    className="catering-card-image"
+                    src={cater.coverImage}
+                    alt={`${cater.companyName} catering`}
+                  />
+                  <div className="p-4 d-flex flex-column flex-grow-1 catering-market-card-body">
                   <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
                     <div>
                       <span className="vv-kicker vv-kicker-sky">{cater.dietaryType || 'Veg'} · {cater.city || 'Gujarat'}</span>
@@ -95,25 +105,23 @@ export default function CateringMarketplacePage() {
                     Capacity: {cater.minCapacity}–{cater.maxCapacity} guests
                   </p>
 
-                  {cater.cuisines?.length > 0 && (
-                    <p className="small mb-2 text-truncate">
-                      <strong>Cuisines:</strong> {cater.cuisines.join(', ')}
-                    </p>
-                  )}
-
-                  {cater.foodPreferences?.length > 0 && (
-                    <p className="small mb-2" style={{ color: 'var(--vv-sage-deep)' }}>
-                      <strong>Dietary:</strong> {cater.foodPreferences.join(', ')}
-                    </p>
-                  )}
-
-                  <div className="d-flex flex-wrap gap-1 mb-3">
-                    <span className="vv-tag vv-tag--sage">FSSAI #{cater.fssaiLicense || 'Verified'}</span>
-                    {cater.yearsOfExperience && (
-                      <span className="vv-tag vv-tag--champagne">{cater.yearsOfExperience}+ Yrs Exp</span>
+                  <div className="row g-2 small mb-3 catering-card-details">
+                    <div className="col-6"><strong>Experience</strong><br />{cater.yearsOfExperience || 0} years</div>
+                    <div className="col-6"><strong>FSSAI License</strong><br />{cater.fssaiLicense || 'Not listed'}</div>
+                    {cater.fssaiValidityDate && (
+                      <div className="col-12"><strong>FSSAI valid until:</strong> {new Date(cater.fssaiValidityDate).toLocaleDateString('en-IN')}</div>
                     )}
-                    {Array.isArray(cater.pdfMenus) && cater.pdfMenus.length > 0 && (
-                      <span className="vv-tag vv-tag--sky">{cater.pdfMenus.length} PDF Menus</span>
+                    {cater.cuisines?.length > 0 && (
+                      <div className="col-12"><strong>Cuisines:</strong> {cater.cuisines.join(', ')}</div>
+                    )}
+                    {cater.foodPreferences?.length > 0 && (
+                      <div className="col-12"><strong>Dietary options:</strong> {cater.foodPreferences.join(', ')}</div>
+                    )}
+                    {cater.awards?.length > 0 && (
+                      <div className="col-12"><strong>Awards:</strong> {cater.awards.join(', ')}</div>
+                    )}
+                    {cater.pdfMenus?.length > 0 && (
+                      <div className="col-12"><strong>PDF menus:</strong> {cater.pdfMenus.length} available</div>
                     )}
                   </div>
 
@@ -145,8 +153,9 @@ export default function CateringMarketplacePage() {
                       className="vv-btn-primary btn-sm flex-grow-1"
                       onClick={() => handleOpenEnquiry(cater)}
                     >
-                      Menus &amp; Tasting Inquiry
+                      Send Inquiry
                     </button>
+                  </div>
                   </div>
                 </article>
               </div>
@@ -170,6 +179,12 @@ export default function CateringMarketplacePage() {
               <button type="button" className="btn-close" onClick={() => setViewingDetailsCatering(null)} aria-label="Close" />
             </div>
 
+            <CateringImage
+              className="catering-detail-image mb-3"
+              src={viewingDetailsCatering.coverImage}
+              alt={`${viewingDetailsCatering.companyName} catering`}
+            />
+
             <div className="overflow-auto pe-1" style={{ maxHeight: '60vh' }}>
               <div className="row g-2 small mb-3">
                 <div className="col-6">
@@ -179,6 +194,17 @@ export default function CateringMarketplacePage() {
                 <div className="col-6">
                   <span className="d-block" style={{ color: 'var(--vv-text-muted)' }}>Capacity</span>
                   <strong>{viewingDetailsCatering.minCapacity} – {viewingDetailsCatering.maxCapacity} guests</strong>
+                </div>
+                <div className="col-6">
+                  <span className="d-block" style={{ color: 'var(--vv-text-muted)' }}>Experience</span>
+                  <strong>{viewingDetailsCatering.yearsOfExperience || 0} years</strong>
+                </div>
+                <div className="col-6">
+                  <span className="d-block" style={{ color: 'var(--vv-text-muted)' }}>FSSAI License</span>
+                  <strong>{viewingDetailsCatering.fssaiLicense || 'Not listed'}</strong>
+                  {viewingDetailsCatering.fssaiValidityDate && (
+                    <small className="d-block">Valid until {new Date(viewingDetailsCatering.fssaiValidityDate).toLocaleDateString('en-IN')}</small>
+                  )}
                 </div>
               </div>
 
@@ -191,6 +217,12 @@ export default function CateringMarketplacePage() {
               )}
               {viewingDetailsCatering.foodPreferences?.length > 0 && (
                 <p className="small"><strong>Food Preferences:</strong> {viewingDetailsCatering.foodPreferences.join(', ')}</p>
+              )}
+              {viewingDetailsCatering.awards?.length > 0 && (
+                <p className="small"><strong>Awards &amp; Achievements:</strong> {viewingDetailsCatering.awards.join(', ')}</p>
+              )}
+              {viewingDetailsCatering.cateringTypes?.length > 0 && (
+                <p className="small"><strong>Catering Services:</strong> {viewingDetailsCatering.cateringTypes.join(', ')}</p>
               )}
               {viewingDetailsCatering.mealTypes?.length > 0 && (
                 <p className="small"><strong>Meal Types:</strong> {viewingDetailsCatering.mealTypes.join(', ')}</p>
@@ -225,6 +257,54 @@ export default function CateringMarketplacePage() {
                 </div>
               )}
 
+              {Array.isArray(viewingDetailsCatering.pdfMenus) && viewingDetailsCatering.pdfMenus.length > 0 && (
+                <div className="mb-3">
+                  <h3 className="h6 fw-bold mb-2">Uploaded PDF Menus</h3>
+                  <div className="d-grid gap-2">
+                    {viewingDetailsCatering.pdfMenus.map((menu, idx) => (
+                      <div key={menu._id || `${menu.title}-${idx}`} className="p-2 rounded-3 border d-flex justify-content-between align-items-center gap-2">
+                        <div className="small">
+                          <span className="vv-tag vv-tag--sky">{menu.category || 'Menu'}</span>
+                          <strong className="d-block mt-1">{menu.title || menu.fileName || 'Catering menu'}</strong>
+                        </div>
+                        <div className="d-flex gap-2 flex-shrink-0">
+                          <button
+                            type="button"
+                            className="vv-btn-outline btn-sm"
+                            onClick={() => setActivePdfPreview(menu)}
+                          >
+                            Preview
+                          </button>
+                          <button
+                            type="button"
+                            className="vv-btn-outline btn-sm"
+                            onClick={() => downloadPdf(menu.fileUrl, menu.fileName || menu.title || 'catering-menu.pdf')}
+                          >
+                            Download
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {!viewingDetailsCatering.pdfMenus?.length && viewingDetailsCatering.menuPdf && (
+                <div className="mb-3">
+                  <h3 className="h6 fw-bold mb-2">Uploaded PDF Menu</h3>
+                  <div className="d-flex gap-2">
+                    <button
+                      type="button"
+                      className="vv-btn-outline btn-sm"
+                      onClick={() => setActivePdfPreview({ fileUrl: viewingDetailsCatering.menuPdf, title: 'Catering Menu', category: 'Menu' })}
+                    >
+                      Preview
+                    </button>
+                    <button type="button" className="vv-btn-outline btn-sm" onClick={() => downloadPdf(viewingDetailsCatering.menuPdf, 'catering-menu.pdf')}>Download</button>
+                  </div>
+                </div>
+              )}
+
               {viewingDetailsCatering.termsAndConditions && (
                 <p className="small mb-0" style={{ color: 'var(--vv-text-muted)' }}>
                   <strong>Terms:</strong> {viewingDetailsCatering.termsAndConditions}
@@ -245,7 +325,7 @@ export default function CateringMarketplacePage() {
                   handleOpenEnquiry(cater);
                 }}
               >
-                Send Catering Enquiry
+                Send Inquiry
               </button>
             </div>
           </div>
@@ -255,6 +335,14 @@ export default function CateringMarketplacePage() {
       {selectedEnquiryCatering && (
         <CateringEnquiryModal catering={selectedEnquiryCatering} onClose={() => setSelectedEnquiryCatering(null)} />
       )}
+      <PdfPreviewModal
+        isOpen={Boolean(activePdfPreview)}
+        onClose={() => setActivePdfPreview(null)}
+        pdfUrl={activePdfPreview?.fileUrl}
+        title={activePdfPreview?.title}
+        category={activePdfPreview?.category}
+        fileName={activePdfPreview?.fileName}
+      />
     </UserPublicShell>
   );
 }

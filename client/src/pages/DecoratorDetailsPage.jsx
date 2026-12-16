@@ -4,7 +4,9 @@ import UserPublicShell from '../components/user/UserPublicShell';
 import WedoraPageBanner from '../components/user/WedoraPageBanner';
 import DecoratorEnquiryModal from '../components/DecoratorEnquiryModal';
 import VenueImage from '../components/VenueImage';
+import PdfPreviewModal from '../components/PdfPreviewModal';
 import { getPublicDecorator } from '../services/decoratorService';
+import { downloadPdf } from '../utils/pdfViewer';
 
 export default function DecoratorDetailsPage() {
   const { id } = useParams();
@@ -12,6 +14,7 @@ export default function DecoratorDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showEnquiryModal, setShowEnquiryModal] = useState(false);
+  const [previewBrochure, setPreviewBrochure] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -127,6 +130,36 @@ export default function DecoratorDetailsPage() {
               </div>
             </section>
 
+            {decorator.pdfBrochures?.length > 0 && (
+              <section className="vv-card p-4 mb-4">
+                <h2 className="h5 fw-bold mb-3">Decoration Brochures &amp; Catalogs</h2>
+                <div className="d-grid gap-2">
+                  {decorator.pdfBrochures.map((brochure, index) => (
+                    <div className="p-3 rounded-3 vv-surface-soft-pink d-flex justify-content-between align-items-center flex-wrap gap-2" key={`${brochure.fileUrl}-${index}`}>
+                      <div>
+                        <strong className="d-block">{brochure.title}</strong>
+                        <small style={{ color: 'var(--vv-text-muted)' }}>
+                          {brochure.category} · {brochure.fileName || 'PDF document'}
+                        </small>
+                      </div>
+                      <div className="d-flex gap-2">
+                        <button type="button" className="vv-btn-outline btn-sm" onClick={() => setPreviewBrochure(brochure)}>
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          className="vv-btn-outline btn-sm"
+                          onClick={() => downloadPdf(brochure.fileUrl, brochure.fileName || `${brochure.title}.pdf`)}
+                        >
+                          Download
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {decorator.packages && decorator.packages.length > 0 && (
               <section className="vv-card p-4 mb-4">
                 <h2 className="h5 fw-bold mb-3">Decoration Packages</h2>
@@ -195,6 +228,14 @@ export default function DecoratorDetailsPage() {
       {showEnquiryModal && (
         <DecoratorEnquiryModal decorator={decorator} onClose={() => setShowEnquiryModal(false)} />
       )}
+      <PdfPreviewModal
+        isOpen={Boolean(previewBrochure)}
+        onClose={() => setPreviewBrochure(null)}
+        pdfUrl={previewBrochure?.fileUrl || ''}
+        title={previewBrochure?.title || 'Decoration Catalog'}
+        category={previewBrochure?.category || 'Decoration Catalog'}
+        fileName={previewBrochure?.fileName || 'decoration-catalog.pdf'}
+      />
     </UserPublicShell>
   );
 }

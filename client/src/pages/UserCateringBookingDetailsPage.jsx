@@ -2,12 +2,19 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import UserPortalLayout from '../components/user/UserPortalLayout';
 import WedoraPageBanner from '../components/user/WedoraPageBanner';
+import AdvancePaymentButton from '../components/AdvancePaymentButton';
 import {
   getUserCateringInquiries,
   updateCateringInquiryStatus,
   userTastingAction,
-  markUserTastingOk,
+  requestCateringFinalQuotation,
 } from '../services/cateringInquiryService';
+import PdfPreviewModal from '../components/PdfPreviewModal';
+import { downloadPdf } from '../utils/pdfViewer';
+import { getChatUnreadCounts } from '../services/chatService';
+import ChatTriggerButton from '../components/ChatTriggerButton';
+import InquiryChatDrawer from '../components/InquiryChatDrawer';
+import CateringImage from '../components/CateringImage';
 
 const formatPrice = (value) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
@@ -19,15 +26,22 @@ export default function UserCateringBookingDetailsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [working, setWorking] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [activePdfPreview, setActivePdfPreview] = useState(null);
 
   useEffect(() => {
     let active = true;
-    getUserCateringInquiries()
-      .then((result) => {
+    Promise.all([
+      getUserCateringInquiries(),
+      getChatUnreadCounts('catering').catch(() => ({ byInquiry: {} })),
+    ])
+      .then(([result, unreadData]) => {
         if (!active) return;
         const item = result.find((i) => i._id === id);
         if (item) setInquiry(item);
         else setError('Inquiry not found.');
+        setUnreadCount(unreadData?.byInquiry?.[`catering:${id}`] || 0);
       })
       .catch((apiError) => {
         if (active) setError(apiError.response?.data?.message || 'Inquiry details could not be loaded.');
@@ -63,7 +77,7 @@ export default function UserCateringBookingDetailsPage() {
     try {
       const res = await userTastingAction(id, { action: 'accept' });
       setInquiry(res.data);
-      setNotice('✓ Rescheduled food tasting accepted and confirmed!');
+      setNotice('Rescheduled food tasting accepted and confirmed!');
     } catch (apiError) {
       setError(apiError.response?.data?.message || 'Failed to accept rescheduled tasting.');
     } finally {
@@ -87,20 +101,16 @@ export default function UserCateringBookingDetailsPage() {
     }
   };
 
-  const handleMarkTestingOk = async () => {
+  const handleRequestFinalQuotation = async () => {
     setWorking(true);
     setError('');
     setNotice('');
     try {
-      const res = await markUserTastingOk(id);
+      const res = await requestCateringFinalQuotation(id);
       setInquiry(res.data);
-      setNotice(
-        res.bothOk
-          ? 'Mutual Tasting Confirmed! Both you and the caterer marked Testing OK.'
-          : '✓ You marked Testing OK! Waiting for vendor confirmation.'
-      );
+      setNotice(res.message || 'Final quotation request sent to the caterer.');
     } catch (apiError) {
-      setError(apiError.response?.data?.message || 'Failed to mark Testing OK.');
+      setError(apiError.response?.data?.message || 'Failed to request the final quotation.');
     } finally {
       setWorking(false);
     }
@@ -126,7 +136,7 @@ export default function UserCateringBookingDetailsPage() {
   }
 
   const tasting = inquiry.tastingRequest || {};
-  const isTastingOk = tasting.status === 'tasting_ok' || (tasting.vendorTastingOk && tasting.userTastingOk);
+  const isTastingConfirmed = ['accepted', 'tasting_ok'].includes(tasting.status);
   const q = inquiry.quotation;
 
   return (
@@ -163,8 +173,25 @@ export default function UserCateringBookingDetailsPage() {
               {inquiry.vendor?.phone ? ` · ${inquiry.vendor.phone}` : ''}
             </small>
           </div>
-          <span className={`vv-status-badge vv-status-${inquiry.status}`}>{inquiry.status.replace('_', ' ')}</span>
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <ChatTriggerButton
+              label="Chat with Vendor"
+              unreadCount={unreadCount}
+              onClick={() => setChatOpen(true)}
+            />
+            <span className={`vv-status-badge vv-status-${inquiry.status}`}>
+              {['confirmed', 'advance_paid'].includes(inquiry.status)
+                ? 'Booking Confirmed'
+                : inquiry.status.replace('_', ' ')}
+            </span>
+          </div>
         </div>
+
+        <CateringImage
+          className="catering-detail-image mb-4"
+          src={inquiry.catering?.coverImage}
+          alt={`${inquiry.catering?.companyName || 'Catering service'} catering`}
+        />
 
         <div className="row g-3 p-3 rounded-3 vv-surface-soft-pink small mb-4">
           <div className="col-6 col-md-3">
@@ -189,9 +216,9 @@ export default function UserCateringBookingDetailsPage() {
         {tasting.requested && (
           <section className="p-4 rounded-3 vv-surface-sage mb-4">
             <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-              <h2 className="h5 fw-bold mb-0">Food Tasting &amp; Tasting OK Status</h2>
-              <span className={`vv-status-badge ${isTastingOk ? 'vv-status-tasting_ok' : 'vv-status-pending'}`}>
-                {isTastingOk ? 'Testing OK Confirmed' : tasting.status || 'Requested'}
+              <h2 className="h5 fw-bold mb-0">Food Tasting Response</h2>
+              <span className={`vv-status-badge ${isTastingConfirmed ? 'vv-status-tasting_ok' : 'vv-status-pending'}`}>
+                {tasting.status || 'Requested'}
               </span>
             </div>
 
@@ -204,7 +231,7 @@ export default function UserCateringBookingDetailsPage() {
                 {tasting.rescheduleNote && <p className="fst-italic mb-2">“{tasting.rescheduleNote}”</p>}
                 <div className="d-flex gap-2">
                   <button type="button" className="vv-btn-primary btn-sm" disabled={working} onClick={handleAcceptRescheduledTasting}>
-                    ✓ Accept Proposed Date
+                    Accept Proposed Date
                   </button>
                   <button type="button" className="vv-btn-outline btn-sm" disabled={working} onClick={handleDeclineRescheduledTasting}>
                     Decline
@@ -220,26 +247,44 @@ export default function UserCateringBookingDetailsPage() {
               </p>
             )}
 
-            <div className="p-3 rounded-3 bg-white border small" style={{ borderColor: 'var(--vv-border)' }}>
-              <strong className="d-block mb-2">Mutual Tasting Confirmation</strong>
-              <div className="d-flex flex-wrap gap-2 mb-3">
-                <span className={`vv-status-badge ${tasting.userTastingOk ? 'vv-status-tasting_ok' : 'vv-status-pending'}`}>
-                  You: {tasting.userTastingOk ? '✓ Marked OK' : 'Pending'}
-                </span>
-                <span className={`vv-status-badge ${tasting.vendorTastingOk ? 'vv-status-tasting_ok' : 'vv-status-pending'}`}>
-                  Caterer: {tasting.vendorTastingOk ? '✓ Marked OK' : 'Pending'}
-                </span>
+            {(tasting.vendorResponseMessage || tasting.customMenuDetails || tasting.customMenuPdfs?.length > 0) && (
+              <div className="p-3 rounded-3 bg-white border small mt-3" style={{ borderColor: 'var(--vv-border)' }}>
+                <strong className="d-block mb-2">Caterer’s Response &amp; Custom Menus</strong>
+                {tasting.vendorResponseMessage && <p className="mb-2">{tasting.vendorResponseMessage}</p>}
+                {tasting.customMenuDetails && <p className="mb-2"><strong>Suggested menu:</strong> {tasting.customMenuDetails}</p>}
+                {tasting.customMenuPdfs?.length > 0 && (
+                  <div className="d-grid gap-2">
+                    {tasting.customMenuPdfs.map((menu, idx) => (
+                      <div key={menu._id || `${menu.fileName}-${idx}`} className="d-flex justify-content-between align-items-center gap-2 p-2 rounded-2 border">
+                        <span>{menu.title || menu.fileName || 'Custom menu PDF'}</span>
+                        <div className="d-flex gap-2 flex-shrink-0">
+                          <button type="button" className="vv-btn-outline btn-sm" onClick={() => setActivePdfPreview(menu)}>Preview</button>
+                          <button
+                            type="button"
+                            className="vv-btn-outline btn-sm"
+                            onClick={() => downloadPdf(menu.fileUrl, menu.fileName || menu.title || 'custom-menu.pdf')}
+                          >
+                            Download
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-              {!tasting.userTastingOk ? (
-                <button type="button" className="vv-btn-primary btn-sm" disabled={working} onClick={handleMarkTestingOk}>
-                  ✓ Mark &ldquo;Testing OK&rdquo;
-                </button>
-              ) : (
-                <p className="mb-0 fw-semibold" style={{ color: 'var(--vv-sage-deep)' }}>
-                  ✓ You have confirmed Testing OK. {tasting.vendorTastingOk ? 'Mutual tasting approval complete.' : 'Awaiting caterer confirmation.'}
-                </p>
-              )}
-            </div>
+            )}
+
+            {isTastingConfirmed && !q && (
+              <div className="mt-3">
+                {inquiry.finalQuotationRequestedAt ? (
+                  <p className="mb-0 fw-semibold text-success">Final quotation requested. The caterer has been notified.</p>
+                ) : (
+                  <button type="button" className="vv-btn-primary btn-sm" disabled={working} onClick={handleRequestFinalQuotation}>
+                    {working ? 'Sending request…' : 'Request Final Quotation'}
+                  </button>
+                )}
+              </div>
+            )}
           </section>
         )}
 
@@ -316,6 +361,8 @@ export default function UserCateringBookingDetailsPage() {
               {q.customCharges > 0 && <div className="col-6 col-md-3">Custom Charges: <strong className="d-block">{formatPrice(q.customCharges)}</strong></div>}
               {q.tax > 0 && <div className="col-6 col-md-3">GST / Taxes: <strong className="d-block">{formatPrice(q.tax)}</strong></div>}
               {q.discount > 0 && <div className="col-6 col-md-3">Discount: <strong className="d-block text-danger">-{formatPrice(q.discount)}</strong></div>}
+              {q.advanceAmount > 0 && <div className="col-6 col-md-3">Advance Deposit: <strong className="d-block">{formatPrice(q.advanceAmount)}</strong></div>}
+              {q.remainingAmount > 0 && <div className="col-6 col-md-3">Balance Due: <strong className="d-block">{formatPrice(q.remainingAmount)}</strong></div>}
             </div>
 
             {q.paymentTerms && <p className="small mb-2"><strong>Payment Terms:</strong> {q.paymentTerms}</p>}
@@ -326,9 +373,41 @@ export default function UserCateringBookingDetailsPage() {
                   Decline Quote
                 </button>
                 <button className="vv-btn-primary btn-sm" type="button" disabled={working} onClick={() => respond('accepted')}>
-                  {working ? 'Saving…' : '✓ Accept Quotation & Confirm Catering'}
+                  {working ? 'Saving…' : 'Accept Quotation & Confirm Catering'}
                 </button>
               </div>
+            )}
+          </section>
+        )}
+
+        {q?.quotationStatus === 'accepted' && ['accepted', 'confirmed', 'advance_paid'].includes(inquiry.status) && (
+          <section className="p-4 rounded-3 vv-surface-sage mb-4">
+            <h2 className="h5 fw-bold mb-1">Advance Payment</h2>
+            <p className="small mb-3">
+              {inquiry.advancePaid
+                ? `Advance paid: ${formatPrice(inquiry.advancePaidAmount)}`
+                : `Pay the quoted ${q.advancePercentage || 30}% initial advance of ${formatPrice(q.advanceAmount)}.`}
+            </p>
+            <AdvancePaymentButton
+              serviceType="catering"
+              inquiryId={inquiry._id}
+              amount={q.advanceAmount}
+              paid={inquiry.advancePaid}
+              paidAmount={inquiry.advancePaidAmount}
+              onPaid={(payment) => {
+                setInquiry((current) => ({
+                  ...current,
+                  status: 'confirmed',
+                  advancePaid: true,
+                  advancePaidAmount: Number(payment.paidAmount),
+                  advancePaidAt: payment.advancePaidAt,
+                  paymentReference: payment.paymentReference || payment.paymentId,
+                  paymentMethod: payment.paymentMethod || 'Razorpay',
+                }));
+              }}
+            />
+            {inquiry.advancePaidAt && (
+              <p className="small mt-2 mb-0">Paid on {new Date(inquiry.advancePaidAt).toLocaleString('en-IN')} · Reference: {inquiry.paymentReference}</p>
             )}
           </section>
         )}
@@ -347,6 +426,24 @@ export default function UserCateringBookingDetailsPage() {
           </div>
         )}
       </article>
+
+      <InquiryChatDrawer
+        isOpen={chatOpen}
+        onClose={() => setChatOpen(false)}
+        serviceType="catering"
+        inquiryId={inquiry?._id}
+        counterpartName={inquiry?.catering?.businessName || 'Catering Vendor'}
+        viewerRole="user"
+        onMessagesRead={() => setUnreadCount(0)}
+      />
+      <PdfPreviewModal
+        isOpen={Boolean(activePdfPreview)}
+        onClose={() => setActivePdfPreview(null)}
+        pdfUrl={activePdfPreview?.fileUrl}
+        title={activePdfPreview?.title}
+        category={activePdfPreview?.category}
+        fileName={activePdfPreview?.fileName}
+      />
     </UserPortalLayout>
   );
 }

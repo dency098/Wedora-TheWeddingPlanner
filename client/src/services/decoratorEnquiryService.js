@@ -45,11 +45,6 @@ export async function rejectDecoratorBooking(id, payload) {
   return response.data;
 }
 
-export async function payDecoratorAdvance(id, payload) {
-  const response = await api.post(`/decorator-enquiries/${id}/pay-advance`, payload || {});
-  return response.data;
-}
-
 export async function updateDecoratorProgress(id, payload) {
   const response = await api.patch(`/decorator-enquiries/${id}/progress`, payload || {});
   return response.data;

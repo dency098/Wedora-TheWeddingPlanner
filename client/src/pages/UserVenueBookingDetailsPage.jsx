@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import UserPortalLayout from '../components/user/UserPortalLayout';
 import WedoraPageBanner from '../components/user/WedoraPageBanner';
+import AdvancePaymentButton from '../components/AdvancePaymentButton';
 import CancelBookingDialog from '../components/CancelBookingDialog';
 import VenueImage from '../components/VenueImage';
 import {
@@ -155,7 +156,11 @@ export default function UserVenueBookingDetailsPage() {
                 {booking.venue?.city}, {booking.venue?.state} · {booking.venue?.venueType}
               </p>
             </div>
-            <span className={`vv-status-badge vv-status-${booking.status}`}>{booking.status.replace('_', ' ')}</span>
+            <span className={`vv-status-badge vv-status-${booking.status}`}>
+              {['confirmed', 'advance_paid'].includes(booking.status)
+                ? 'Booking Confirmed'
+                : booking.status.replace('_', ' ')}
+            </span>
           </div>
 
           <div className="row g-3 p-3 rounded-3 vv-surface-soft-pink mb-4 small">
@@ -181,7 +186,11 @@ export default function UserVenueBookingDetailsPage() {
             </div>
             <div className="col-6 col-md-4">
               <span className="d-block" style={{ color: 'var(--vv-text-muted)' }}>Status</span>
-              <strong className="text-capitalize">{booking.status.replace('_', ' ')}</strong>
+              <strong className="text-capitalize">
+                {['confirmed', 'advance_paid'].includes(booking.status)
+                  ? 'Booking Confirmed'
+                  : booking.status.replace('_', ' ')}
+              </strong>
             </div>
           </div>
 
@@ -268,6 +277,38 @@ export default function UserVenueBookingDetailsPage() {
               </section>
             );
           })()}
+
+          {booking.quotation?.quotationStatus === 'accepted' && ['accepted', 'confirmed', 'advance_pending', 'advance_paid'].includes(booking.status) && (
+            <section className="p-4 rounded-3 vv-surface-sage mb-4">
+              <h2 className="h5 fw-bold mb-1">Advance Payment</h2>
+              <p className="small mb-3">
+                {booking.advancePaid
+                  ? `Advance paid: ${formatPrice(booking.advancePaidAmount)}`
+                  : `Pay the quoted ${booking.quotation.advancePercentage || 30}% initial advance of ${formatPrice(booking.quotation.advanceAmount)}. The venue security deposit is not included in this payment.`}
+              </p>
+              <AdvancePaymentButton
+                serviceType="venue"
+                inquiryId={booking._id}
+                amount={booking.quotation.advanceAmount}
+                paid={booking.advancePaid}
+                paidAmount={booking.advancePaidAmount}
+                onPaid={(payment) => {
+                  setBooking((current) => ({
+                    ...current,
+                    status: 'confirmed',
+                    advancePaid: true,
+                    advancePaidAmount: Number(payment.paidAmount),
+                    advancePaidAt: payment.advancePaidAt,
+                    paymentReference: payment.paymentReference || payment.paymentId,
+                    paymentMethod: payment.paymentMethod || 'Razorpay',
+                  }));
+                }}
+              />
+              {booking.advancePaidAt && (
+                <p className="small mt-2 mb-0">Paid on {new Date(booking.advancePaidAt).toLocaleString('en-IN')} · Reference: {booking.paymentReference}</p>
+              )}
+            </section>
+          )}
 
           {booking.status === 'visit_requested' && booking.visitDate && (
             <section className="p-3 rounded-3 vv-surface-sage mb-4 small">

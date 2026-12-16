@@ -139,6 +139,16 @@ const tastingRequestSchema = new mongoose.Schema(
     preferredTime: { type: String, trim: true, default: '' },
     visitorCount: { type: Number, default: 2 },
     message: { type: String, trim: true, default: '' },
+    vendorResponseMessage: { type: String, trim: true, maxlength: 2000, default: '' },
+    customMenuDetails: { type: String, trim: true, maxlength: 5000, default: '' },
+    customMenuPdfs: [
+      {
+        category: { type: String, trim: true, default: 'Custom Menu' },
+        title: { type: String, trim: true, default: '' },
+        fileUrl: { type: String, trim: true, required: true },
+        fileName: { type: String, trim: true, default: '' },
+      },
+    ],
     status: {
       type: String,
       enum: ['none', 'requested', 'accepted', 'rescheduled', 'tasting_ok', 'rejected'],
@@ -150,6 +160,8 @@ const tastingRequestSchema = new mongoose.Schema(
     userTastingOk: { type: Boolean, default: false },
     vendorTastingOk: { type: Boolean, default: false },
     tastingOkAt: { type: Date },
+    reminderSentAt: { type: Date },
+    reminderSentForDate: { type: Date },
   },
   { _id: false }
 );
@@ -191,17 +203,29 @@ const cateringInquirySchema = new mongoose.Schema(
     isTest: { type: Boolean, default: false, index: true },
     status: {
       type: String,
-      enum: ['pending', 'responded', 'accepted', 'revision_requested', 'rejected', 'closed', 'tasting_requested', 'tasting_scheduled', 'tasting_ok', 'quotation_sent', 'cancelled'],
+      enum: ['pending', 'responded', 'accepted', 'confirmed', 'completed', 'revision_requested', 'rejected', 'closed', 'tasting_requested', 'tasting_scheduled', 'tasting_ok', 'quotation_sent', 'advance_paid', 'cancelled'],
       default: 'pending',
       index: true,
     },
     tastingDate: { type: Date },
     tastingStatus: { type: String, enum: ['pending', 'confirmed', 'completed', 'rescheduled', 'tasting_ok'] },
+    finalQuotationRequestedAt: { type: Date },
     cancellationReason: { type: String, trim: true, maxlength: 1000 },
     cancelledBy: { type: String, enum: ['user', 'vendor', 'admin'] },
     cancelledAt: { type: Date },
+    completedAt: { type: Date },
     quotation: { type: cateringQuotationSchema, default: undefined },
     response: { type: responseSchema, default: undefined },
+    advancePaid: { type: Boolean, default: false },
+    advancePaidAmount: { type: Number, min: 0, default: 0 },
+    advancePaidAt: { type: Date },
+    paymentReference: { type: String, trim: true, default: '' },
+    paymentMethod: { type: String, trim: true, default: '' },
+    razorpayOrderId: { type: String, trim: true, default: '' },
+    razorpayOrderAmount: { type: Number, min: 0 },
+    razorpayPaymentId: { type: String, trim: true, default: '' },
+    razorpayOrderLock: { type: String, trim: true, default: '' },
+    razorpayOrderLockAt: { type: Date },
   },
   { timestamps: true }
 );

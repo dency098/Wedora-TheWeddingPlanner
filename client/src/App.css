@@ -1595,6 +1595,86 @@
   object-fit: cover;
 }
 
+.catering-card-image {
+  display: block;
+  width: 100%;
+  height: 220px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  background: #f8f3f6;
+}
+
+.catering-market-card {
+  border-color: #eadde5;
+}
+
+.catering-market-card-body {
+  gap: 0.1rem;
+}
+
+.catering-card-details > div {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.catering-card-details strong {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.catering-gallery-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 0.65rem;
+}
+
+.catering-gallery-preview img,
+.catering-gallery-preview .catering-image-placeholder {
+  width: 100%;
+  height: 110px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  object-fit: cover;
+  font-size: 0.7rem;
+}
+
+.catering-detail-image {
+  display: block;
+  width: 100%;
+  height: 230px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: #f8f3f6;
+}
+
+.catering-image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  color: var(--color-primary);
+  background: linear-gradient(135deg, #fff8fa 0%, #f5eaf0 100%);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.catering-image-placeholder.catering-card-image {
+  height: 220px;
+}
+
+.catering-image-placeholder.catering-detail-image {
+  min-height: 180px;
+}
+
+.admin-catering-row {
+  grid-template-columns: 190px minmax(0, 1fr);
+}
+
+.admin-catering-row .admin-venue-image {
+  min-height: 170px;
+}
+
 .venue-image-placeholder {
   min-height: 160px;
   display: flex;
@@ -2138,6 +2218,7 @@
 }
 
 .venue-edit-form .facility-checkbox {
+  position: relative;
   min-height: 48px;
   display: flex;
   flex-direction: row;
@@ -2158,9 +2239,18 @@
 
 .facility-checkbox input {
   position: absolute;
+  top: 50%;
+  left: 0.7rem;
   width: 1px;
   height: 1px;
+  margin: 0;
+  transform: translateY(-50%);
   opacity: 0;
+}
+
+.venue-edit-form .facility-checkbox:focus-within .custom-check {
+  outline: 2px solid rgba(73, 52, 73, 0.35);
+  outline-offset: 2px;
 }
 
 .custom-check {

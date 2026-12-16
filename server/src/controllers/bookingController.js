@@ -7,6 +7,11 @@ const {
   calculateQuotation,
   canTransitionBookingStatus,
 } = require('../utils/bookingLifecycle');
+const {
+  notifyBookingEvent,
+  buildQuotationFinancials,
+  formatDate: formatEmailDate,
+} = require('../utils/notificationEmailService');
 
 const eventTypes = ['Wedding', 'Reception', 'Engagement', 'Sangeet', 'Mehndi', 'Other'];
 const isObjectId = (value) => mongoose.isValidObjectId(value);
@@ -75,6 +80,21 @@ const createBooking = async (req, res, next) => {
     });
     await booking.save();
     const populated = await populateBooking(VenueBooking.findById(booking._id));
+    await notifyBookingEvent({
+      booking,
+      venueName: venue.venueName,
+      venueLocation: [venue.area, venue.city, venue.state].filter(Boolean).join(', '),
+      eventType: 'booking_requested',
+      title: 'New Booking Request Received',
+      customerMessage: `Your booking request for ${venue.venueName} has been sent to the venue partner for review.`,
+      vendorMessage: `You received a new booking request for ${venue.venueName}. Review guest details and send a quotation or response.`,
+      adminMessage: `New venue booking request submitted for ${venue.venueName}.`,
+      statusLabel: 'Pending Review',
+      financials: { totalAmount: estimatedPrice, guestCount: guests },
+      noteTitle: message.trim() ? 'Customer Note' : '',
+      noteText: message.trim(),
+      dedupPrefix: `booking_requested:${booking._id}`,
+    });
     return res.status(201).json({ success: true, message: 'Booking request sent successfully.', data: populated });
   } catch (error) {
     if (error.code === 11000) return errorResponse(res, 409, 'This date has already been accepted by another booking.');
@@ -154,7 +174,7 @@ const cancelBooking = async (req, res, next, actorRole) => {
       { returnDocument: 'after', runValidators: true }
     );
     if (!updated) return errorResponse(res, 409, 'This booking has already changed.');
-    const venue = await Venue.findById(updated.venue).select('venueName').lean();
+    const venue = await Venue.findById(updated.venue).select('venueName area city state').lean();
     if (actorRole === 'admin') {
       await Notification.create([
         {
@@ -178,6 +198,23 @@ const cancelBooking = async (req, res, next, actorRole) => {
         message: `Your ${venue?.venueName || 'venue'} booking has been cancelled by the ${actorRole === 'user' ? 'customer' : 'vendor'}.`,
       });
     }
+    await notifyBookingEvent({
+      booking: updated,
+      venueName: venue?.venueName,
+      venueLocation: [venue?.area, venue?.city, venue?.state].filter(Boolean).join(', '),
+      eventType: 'booking_cancelled',
+      title: 'Venue Booking Cancelled',
+      customerMessage: `Your booking for ${venue?.venueName || 'the venue'} was cancelled (${actorRole}).`,
+      vendorMessage: `A booking for ${venue?.venueName || 'your venue'} was cancelled (${actorRole}).`,
+      adminMessage: `Venue booking for ${venue?.venueName || 'venue'} was cancelled by ${actorRole}.`,
+      statusLabel: 'Cancelled',
+      noteTitle: 'Cancellation Reason',
+      noteText: reason.trim(),
+      includeCustomer: true,
+      includeVendor: true,
+      includeAdmin: true,
+      dedupPrefix: `booking_cancelled:${updated._id}`,
+    });
     const populated = await populateBooking(VenueBooking.findById(updated._id));
     return res.json({ success: true, message: 'Booking cancelled.', data: populated });
   } catch (error) {
@@ -256,12 +293,29 @@ const createBookingQuotation = async (req, res, next) => {
       { returnDocument: 'after', runValidators: true }
     );
     if (!updated) return errorResponse(res, 409, 'This booking has already changed.');
-    const venue = await Venue.findById(updated.venue).select('venueName').lean();
+    const venue = await Venue.findById(updated.venue).select('venueName area city state').lean();
     await Notification.create({
       recipient: updated.user,
       recipientRole: 'user',
       booking: updated._id,
       message: `${venue?.venueName || 'A venue'} sent you a booking quotation.`,
+    });
+    await notifyBookingEvent({
+      booking: updated,
+      venueName: venue?.venueName,
+      venueLocation: [venue?.area, venue?.city, venue?.state].filter(Boolean).join(', '),
+      eventType: 'booking_quotation_sent',
+      title: 'New Booking Quotation Received',
+      customerMessage: `${venue?.venueName || 'Your venue partner'} sent a formal quotation for your upcoming event. Review the pricing and accept to proceed.`,
+      adminMessage: `Venue partner sent a booking quotation for ${venue?.venueName || 'a venue'}.`,
+      statusLabel: 'Quotation Sent',
+      financials: buildQuotationFinancials(quotation, updated.guestCount),
+      noteTitle: vendorMessage.trim() ? 'Vendor Notes' : '',
+      noteText: vendorMessage.trim(),
+      includeCustomer: true,
+      includeVendor: false,
+      includeAdmin: true,
+      dedupPrefix: `booking_quote:${updated._id}:${sentAt.getTime()}`,
     });
     const populated = await populateBooking(VenueBooking.findById(updated._id));
     return res.json({ success: true, message: 'Quotation sent to the customer.', data: populated });
@@ -315,7 +369,7 @@ const respondToBookingQuotation = async (req, res, next) => {
     );
     if (!updated) return errorResponse(res, 409, 'This quotation has already been answered.');
 
-    const venue = await Venue.findById(updated.venue).select('venueName').lean();
+    const venue = await Venue.findById(updated.venue).select('venueName area city state').lean();
     await Notification.create({
       recipient: updated.vendor,
       recipientRole: 'vendor',
@@ -323,6 +377,29 @@ const respondToBookingQuotation = async (req, res, next) => {
       message: req.body.status === 'accepted'
         ? `Your booking at ${venue?.venueName || 'the venue'} is confirmed.`
         : `The customer rejected your quotation for ${venue?.venueName || 'the venue'}.`,
+    });
+    const quoteAccepted = req.body.status === 'accepted';
+    await notifyBookingEvent({
+      booking: updated,
+      venueName: venue?.venueName,
+      venueLocation: [venue?.area, venue?.city, venue?.state].filter(Boolean).join(', '),
+      eventType: quoteAccepted ? 'quotation_accepted_booking_confirmed' : 'quotation_rejected',
+      title: quoteAccepted ? 'Quotation Accepted & Booking Confirmed' : 'Quotation Declined by Customer',
+      customerMessage: quoteAccepted
+        ? `You accepted the quotation for ${venue?.venueName || 'the venue'}. Your booking is confirmed.`
+        : `You declined the quotation for ${venue?.venueName || 'the venue'}.`,
+      vendorMessage: quoteAccepted
+        ? `Great news! The customer accepted your quotation for ${venue?.venueName || 'your venue'} and the booking is now confirmed.`
+        : `The customer declined your quotation for ${venue?.venueName || 'your venue'}.`,
+      adminMessage: quoteAccepted
+        ? `Customer accepted quotation and confirmed booking at ${venue?.venueName || 'venue'}.`
+        : `Customer rejected quotation for ${venue?.venueName || 'venue'}.`,
+      statusLabel: quoteAccepted ? 'Confirmed' : 'Rejected',
+      financials: buildQuotationFinancials(updated.quotation, updated.guestCount),
+      includeCustomer: true,
+      includeVendor: true,
+      includeAdmin: true,
+      dedupPrefix: `booking_quote_resp:${updated._id}:${req.body.status}`,
     });
     const populated = await populateBooking(VenueBooking.findById(updated._id));
     return res.json({
@@ -386,6 +463,24 @@ const respondToBooking = async (req, res, next) => {
       booking: updated._id,
       message: `Your venue booking request was ${status}.`,
     });
+    await notifyBookingEvent({
+      booking: updated,
+      venueName: populated?.venue?.venueName,
+      venueLocation: [populated?.venue?.city, populated?.venue?.state].filter(Boolean).join(', '),
+      eventType: `booking_${status}`,
+      title: status === 'accepted' ? 'Booking Request Accepted' : 'Booking Request Declined',
+      customerMessage: status === 'accepted'
+        ? `${populated?.venue?.venueName || 'Your venue'} accepted your booking request.`
+        : `${populated?.venue?.venueName || 'The venue'} could not accept your booking request.`,
+      adminMessage: `Vendor ${status} a venue booking request for ${populated?.venue?.venueName || 'venue'}.`,
+      statusLabel: status,
+      noteTitle: vendorResponse.trim() ? 'Vendor Message' : '',
+      noteText: vendorResponse.trim(),
+      includeCustomer: true,
+      includeVendor: false,
+      includeAdmin: true,
+      dedupPrefix: `booking_respond:${updated._id}:${status}`,
+    });
     return res.json({ success: true, message: `Booking ${status}.`, data: populated });
   } catch (error) {
     if (error.code === 11000) return errorResponse(res, 409, 'Another booking was accepted for this venue and date.');
@@ -421,12 +516,26 @@ const completeAdminBooking = async (req, res, next) => {
       { returnDocument: 'after', runValidators: true }
     );
     if (!updated) return errorResponse(res, 409, 'This booking has already changed.');
-    const venue = await Venue.findById(updated.venue).select('venueName').lean();
+    const venue = await Venue.findById(updated.venue).select('venueName area city state').lean();
     const message = `Your ${venue?.venueName || 'venue'} booking is marked as completed.`;
     await Notification.create([
       { recipient: updated.user, recipientRole: 'user', booking: updated._id, message },
       { recipient: updated.vendor, recipientRole: 'vendor', booking: updated._id, message },
     ]);
+    await notifyBookingEvent({
+      booking: updated,
+      venueName: venue?.venueName,
+      venueLocation: [venue?.area, venue?.city, venue?.state].filter(Boolean).join(', '),
+      eventType: 'booking_completed',
+      title: 'Event Booking Completed',
+      customerMessage: `Your event booking at ${venue?.venueName || 'your venue'} has been marked as completed. We hope your celebration was wonderful!`,
+      vendorMessage: `Your event booking for ${venue?.venueName || 'your venue'} has been marked as completed by administration.`,
+      statusLabel: 'Completed',
+      includeCustomer: true,
+      includeVendor: true,
+      includeAdmin: false,
+      dedupPrefix: `booking_completed:${updated._id}`,
+    });
     const populated = await populateBooking(VenueBooking.findById(updated._id));
     return res.json({ success: true, message: 'Booking marked as completed.', data: populated });
   } catch (error) {
@@ -480,6 +589,18 @@ const requestVisit = async (req, res, next) => {
     );
     
     const populated = await populateBooking(VenueBooking.findById(updated._id));
+    await notifyBookingEvent({
+      booking: updated,
+      venueName: populated?.venue?.venueName,
+      venueLocation: [populated?.venue?.city, populated?.venue?.state].filter(Boolean).join(', '),
+      eventType: 'booking_visit_requested',
+      title: 'Venue Visit Proposed',
+      customerMessage: `${populated?.venue?.venueName || 'Your venue partner'} invited you for a venue visit on ${formatEmailDate(parsedDate)}.`,
+      statusLabel: 'Visit Requested',
+      includeCustomer: true,
+      includeVendor: false,
+      includeAdmin: false,
+    });
     return res.json({ success: true, message: 'Visit request sent to the customer.', data: populated });
   } catch (error) {
     return next(error);
@@ -511,6 +632,19 @@ const confirmVisit = async (req, res, next) => {
     );
     
     const populated = await populateBooking(VenueBooking.findById(updated._id));
+    await notifyBookingEvent({
+      booking: updated,
+      venueName: populated?.venue?.venueName,
+      venueLocation: [populated?.venue?.city, populated?.venue?.state].filter(Boolean).join(', '),
+      eventType: 'booking_visit_confirmed',
+      title: 'Venue Visit Confirmed by Customer',
+      vendorMessage: `The customer confirmed the venue visit${updated.visitDate ? ` scheduled for ${formatEmailDate(updated.visitDate)}` : ''}.`,
+      adminMessage: `Customer confirmed venue visit at ${populated?.venue?.venueName || 'venue'}.`,
+      statusLabel: 'Visit Scheduled',
+      includeCustomer: false,
+      includeVendor: true,
+      includeAdmin: true,
+    });
     return res.json({ success: true, message: 'Visit confirmed.', data: populated });
   } catch (error) {
     return next(error);

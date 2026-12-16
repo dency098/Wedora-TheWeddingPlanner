@@ -2,12 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import UserPortalLayout from '../components/user/UserPortalLayout';
 import WedoraPageBanner from '../components/user/WedoraPageBanner';
+import AdvancePaymentButton from '../components/AdvancePaymentButton';
 import {
   getUserDecoratorEnquiries,
   respondDecoratorQuotationUser,
 } from '../services/decoratorEnquiryService';
 import { getUserVenueEnquiries } from '../services/venueEnquiryService';
 import { getUserCateringInquiries } from '../services/cateringInquiryService';
+import { getChatUnreadCounts } from '../services/chatService';
+import ChatTriggerButton from '../components/ChatTriggerButton';
+import InquiryChatDrawer from '../components/InquiryChatDrawer';
 
 const dateLabel = (value) => {
   if (!value) return 'TBD';
@@ -26,12 +30,14 @@ const formatCurrency = (amount) =>
     maximumFractionDigits: 0,
   }).format(amount || 0);
 
-function EnquiryProgressTimeline({ status, hasQuotation }) {
+function EnquiryProgressTimeline({ status, hasQuotation, advancePaid }) {
   const normalized = (status || 'pending').toLowerCase();
   const isClosed = ['rejected', 'cancelled'].includes(normalized);
   const stepIndex = isClosed
     ? 1
-    : ['confirmed', 'accepted', 'completed', 'booking_confirmed', 'tasting_ok'].includes(normalized)
+    : advancePaid || ['advance_paid', 'in_progress', 'completed'].includes(normalized)
+    ? 4
+    : ['confirmed', 'accepted', 'advance_pending', 'booking_confirmed', 'tasting_ok'].includes(normalized)
     ? 3
     : hasQuotation || ['quotation_sent', 'revision_requested'].includes(normalized)
     ? 2
@@ -39,7 +45,7 @@ function EnquiryProgressTimeline({ status, hasQuotation }) {
     ? 1
     : 0;
 
-  const steps = ['Enquiry Sent', 'Vendor Reviewed', 'Quotation Received', 'Confirmed'];
+  const steps = ['Enquiry Sent', 'Vendor Reviewed', 'Quotation Received', 'Quote Accepted', 'Advance Paid'];
 
   return (
     <div className="vv-progress-steps my-3" aria-label="Enquiry progress timeline">
@@ -57,7 +63,7 @@ function EnquiryProgressTimeline({ status, hasQuotation }) {
 }
 
 export default function UserDecoratorEnquiriesPage() {
-  const [activeTab, setActiveTab] = useState('decorator');
+  const [activeTab, setActiveTab] = useState('venue');
   const [decoratorEnquiries, setDecoratorEnquiries] = useState([]);
   const [venueEnquiries, setVenueEnquiries] = useState([]);
   const [cateringEnquiries, setCateringEnquiries] = useState([]);
@@ -67,16 +73,20 @@ export default function UserDecoratorEnquiriesPage() {
   const [successNotice, setSuccessNotice] = useState('');
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
   const [actionInProgress, setActionInProgress] = useState('');
+  const [unreadMap, setUnreadMap] = useState({});
+  const [chatTarget, setChatTarget] = useState(null);
 
   const refreshAll = () => {
     return Promise.all([
       getUserDecoratorEnquiries().catch(() => []),
       getUserVenueEnquiries().catch(() => []),
       getUserCateringInquiries().catch(() => []),
-    ]).then(([decData, venData, catData]) => {
+      getChatUnreadCounts().catch(() => ({ byInquiry: {} })),
+    ]).then(([decData, venData, catData, unreadData]) => {
       setDecoratorEnquiries(decData || []);
       setVenueEnquiries(venData || []);
       setCateringEnquiries(catData || []);
+      setUnreadMap(unreadData?.byInquiry || {});
       return decData;
     });
   };
@@ -138,15 +148,6 @@ export default function UserDecoratorEnquiriesPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'decorator'}
-          className={activeTab === 'decorator' ? 'vv-btn-rose btn-sm' : 'vv-btn-outline btn-sm'}
-          onClick={() => setActiveTab('decorator')}
-        >
-          Decorators ({decoratorEnquiries.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
           aria-selected={activeTab === 'venue'}
           className={activeTab === 'venue' ? 'vv-btn-rose btn-sm' : 'vv-btn-outline btn-sm'}
           onClick={() => setActiveTab('venue')}
@@ -161,6 +162,15 @@ export default function UserDecoratorEnquiriesPage() {
           onClick={() => setActiveTab('catering')}
         >
           Catering ({cateringEnquiries.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'decorator'}
+          className={activeTab === 'decorator' ? 'vv-btn-rose btn-sm' : 'vv-btn-outline btn-sm'}
+          onClick={() => setActiveTab('decorator')}
+        >
+          Decor ({decoratorEnquiries.length})
         </button>
       </div>
 
@@ -182,7 +192,10 @@ export default function UserDecoratorEnquiriesPage() {
           ) : (
             <div className="d-flex flex-column gap-3">
               {decoratorEnquiries.map((enquiry) => (
-                <article key={enquiry._id} className="vv-card p-4">
+                <article
+                  key={enquiry._id}
+                  className={`vv-card p-4 ${['confirmed', 'advance_paid', 'in_progress', 'completed'].includes(enquiry.status) ? 'vv-booking-card--confirmed' : ''}`}
+                >
                   <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
                     <div>
                       <span className="vv-kicker">Wedding Decorator</span>
@@ -191,16 +204,31 @@ export default function UserDecoratorEnquiriesPage() {
                         {enquiry.eventSchedule?.length || 1} function{(enquiry.eventSchedule?.length || 1) === 1 ? '' : 's'} · {enquiry.city}
                       </small>
                     </div>
-                    <span className={`vv-status-badge vv-status-${enquiry.status}`}>
-                      {enquiry.status === 'quotation_sent'
-                        ? 'Quotation Received'
-                        : enquiry.status === 'responded'
-                        ? 'Vendor Responded'
-                        : enquiry.status.replace('_', ' ')}
-                    </span>
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                      <ChatTriggerButton
+                        label="Chat with Vendor"
+                        unreadCount={unreadMap[`decoration:${enquiry._id}`] || 0}
+                        onClick={() =>
+                          setChatTarget({
+                            serviceType: 'decoration',
+                            inquiryId: enquiry._id,
+                            counterpartName: enquiry.decorator?.businessName || 'Decorator Service',
+                          })
+                        }
+                      />
+                      <span className={`vv-status-badge vv-status-${enquiry.status}`}>
+                        {enquiry.status === 'quotation_sent'
+                          ? 'Quotation Received'
+                          : enquiry.status === 'responded'
+                          ? 'Vendor Responded'
+                          : ['confirmed', 'advance_paid'].includes(enquiry.status)
+                          ? 'Booking Confirmed'
+                          : enquiry.status.replace('_', ' ')}
+                      </span>
+                    </div>
                   </div>
 
-                  <EnquiryProgressTimeline status={enquiry.status} hasQuotation={Boolean(enquiry.quotation)} />
+                  <EnquiryProgressTimeline status={enquiry.status} hasQuotation={Boolean(enquiry.quotation)} advancePaid={enquiry.advancePaid} />
 
                   <div className="row g-2 mb-3">
                     {(enquiry.eventSchedule?.length
@@ -240,11 +268,21 @@ export default function UserDecoratorEnquiriesPage() {
                         )}
                       </div>
                       <div className="row g-2 mb-2">
-                        <div className="col-6 col-md-3">Base: <strong className="d-block">{formatCurrency(enquiry.quotation.baseDecorationPrice)}</strong></div>
-                        <div className="col-6 col-md-3">Events: <strong className="d-block">{formatCurrency(enquiry.quotation.perEventTotal)}</strong></div>
-                        <div className="col-6 col-md-3">Total Estimate: <strong className="d-block">{formatCurrency(enquiry.quotation.estimatedTotal)}</strong></div>
-                        <div className="col-6 col-md-3">Advance ({enquiry.quotation.advancePercentage || 30}%): <strong className="d-block">{formatCurrency(enquiry.quotation.advanceAmount)}</strong></div>
+                        <div className="col-6 col-md-4">Base: <strong className="d-block">{formatCurrency(enquiry.quotation.baseDecorationPrice)}</strong></div>
+                        <div className="col-6 col-md-4">GST: <strong className="d-block">{formatCurrency(enquiry.quotation.tax)}</strong></div>
+                        <div className="col-6 col-md-4">Grand Total: <strong className="d-block">{formatCurrency(enquiry.quotation.grandTotalAmount ?? enquiry.quotation.estimatedTotal)}</strong></div>
+                        <div className="col-6 col-md-4">Discount ({enquiry.quotation.discountPercentage || 0}%): <strong className="d-block text-success">-{formatCurrency(enquiry.quotation.discount)}</strong></div>
+                        <div className="col-6 col-md-4">Final Payable: <strong className="d-block">{formatCurrency(enquiry.quotation.finalPayableAmountAfterDiscount ?? enquiry.quotation.estimatedTotal)}</strong></div>
+                        <div className="col-6 col-md-4">Advance ({enquiry.quotation.advancePercentage || 30}%): <strong className="d-block">{formatCurrency(enquiry.quotation.advanceAmount)}</strong></div>
                       </div>
+                      {(enquiry.quotation.paymentTerms || enquiry.quotation.cancellationTerms || enquiry.quotation.vendorNotes || enquiry.quotation.termsAndConditions) && (
+                        <div className="border-top pt-2 mt-2">
+                          {enquiry.quotation.paymentTerms && <p className="mb-1"><strong>Payment &amp; Cancellation Terms:</strong> {enquiry.quotation.paymentTerms}</p>}
+                          {enquiry.quotation.cancellationTerms && <p className="mb-1"><strong>Cancellation Policy &amp; Rules:</strong> {enquiry.quotation.cancellationTerms}</p>}
+                          {enquiry.quotation.vendorNotes && <p className="mb-1"><strong>Vendor Message:</strong> {enquiry.quotation.vendorNotes}</p>}
+                          {enquiry.quotation.termsAndConditions && <p className="mb-0"><strong>Execution Terms:</strong> {enquiry.quotation.termsAndConditions}</p>}
+                        </div>
+                      )}
                       {enquiry.status === 'quotation_sent' && (
                         <div className="d-flex justify-content-end gap-2 mt-2">
                           <button
@@ -261,10 +299,54 @@ export default function UserDecoratorEnquiriesPage() {
                             onClick={() => handleUserQuotationResponse(enquiry._id, 'accept')}
                             disabled={actionInProgress === enquiry._id}
                           >
-                            {actionInProgress === enquiry._id ? 'Processing…' : '✓ Accept Quotation & Book'}
+                            {actionInProgress === enquiry._id ? 'Processing…' : 'Accept Quotation & Book'}
                           </button>
                         </div>
                       )}
+                    </div>
+                  )}
+
+                  {enquiry.quotation?.quotationStatus === 'accepted' && ['accepted', 'confirmed', 'advance_pending'].includes(enquiry.status) && !enquiry.advancePaid && (
+                    <div className="p-3 rounded-3 vv-surface-sage small mb-3">
+                      <strong className="d-block">Advance deposit due: {formatCurrency(enquiry.quotation.advanceAmount)}</strong>
+                      <p className="mb-2 mt-1">Pay the quoted advance to confirm your booking.</p>
+                      <AdvancePaymentButton
+                        serviceType="decorator"
+                        inquiryId={enquiry._id}
+                        amount={enquiry.quotation.advanceAmount}
+                        paid={enquiry.advancePaid}
+                        paidAmount={enquiry.advancePaidAmount}
+                        onPaid={(payment) => {
+                          setDecoratorEnquiries((current) =>
+                            current.map((item) =>
+                              item._id === enquiry._id
+                                ? {
+                                    ...item,
+                                    status: 'confirmed',
+                                    advancePaid: true,
+                                    advancePaidAmount: Number(payment.paidAmount),
+                                    advancePaidAt: payment.advancePaidAt,
+                                    paymentReference: payment.paymentReference || payment.paymentId,
+                                    paymentMethod: payment.paymentMethod || 'Razorpay',
+                                  }
+                                : item
+                            )
+                          );
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {enquiry.advancePaid && (
+                    <div className="p-3 rounded-3 vv-surface-sage small mb-3">
+                      <strong className="d-block">
+                        Payment Successful! Booking Confirmed.
+                      </strong>
+                      {Number(enquiry.advancePaidAmount || 0) > 0 && (
+                        <p className="mb-1 mt-1">Advance paid: {formatCurrency(enquiry.advancePaidAmount)}</p>
+                      )}
+                      {enquiry.advancePaidAt && <span>{dateLabel(enquiry.advancePaidAt)}</span>}
+                      {enquiry.paymentReference && <span> · Reference: {enquiry.paymentReference}</span>}
                     </div>
                   )}
 
@@ -310,7 +392,10 @@ export default function UserDecoratorEnquiriesPage() {
           ) : (
             <div className="d-flex flex-column gap-3">
               {venueEnquiries.map((enquiry) => (
-                <article key={enquiry._id} className="vv-card p-4">
+                <article
+                  key={enquiry._id}
+                  className={`vv-card p-4 ${['confirmed', 'advance_paid', 'in_progress', 'completed'].includes(enquiry.status) ? 'vv-booking-card--confirmed' : ''}`}
+                >
                   <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
                     <div>
                       <span className="vv-kicker">Venue Enquiry</span>
@@ -319,12 +404,29 @@ export default function UserDecoratorEnquiriesPage() {
                         {enquiry.eventType} · {dateLabel(enquiry.eventDate)} · {enquiry.city} · {enquiry.guestCount} guests
                       </small>
                     </div>
-                    <span className={`vv-status-badge vv-status-${enquiry.status}`}>
-                      {enquiry.status === 'responded' ? 'Vendor Responded' : enquiry.status.replace('_', ' ')}
-                    </span>
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                      <ChatTriggerButton
+                        label="Chat with Vendor"
+                        unreadCount={unreadMap[`venue:${enquiry._id}`] || 0}
+                        onClick={() =>
+                          setChatTarget({
+                            serviceType: 'venue',
+                            inquiryId: enquiry._id,
+                            counterpartName: enquiry.venue?.venueName || enquiry.venueName || 'Venue Partner',
+                          })
+                        }
+                      />
+                      <span className={`vv-status-badge vv-status-${enquiry.status}`}>
+                        {enquiry.status === 'responded'
+                          ? 'Vendor Responded'
+                          : ['confirmed', 'advance_paid'].includes(enquiry.status)
+                          ? 'Booking Confirmed'
+                          : enquiry.status.replace('_', ' ')}
+                      </span>
+                    </div>
                   </div>
 
-                  <EnquiryProgressTimeline status={enquiry.status} hasQuotation={Boolean(enquiry.quotation)} />
+                  <EnquiryProgressTimeline status={enquiry.status} hasQuotation={Boolean(enquiry.quotation)} advancePaid={enquiry.advancePaid} />
 
                   {enquiry.response && (
                     <div className="p-3 rounded-3 vv-surface-sky small mb-3">
@@ -369,7 +471,10 @@ export default function UserDecoratorEnquiriesPage() {
           ) : (
             <div className="d-flex flex-column gap-3">
               {cateringEnquiries.map((enquiry) => (
-                <article key={enquiry._id} className="vv-card p-4">
+                <article
+                  key={enquiry._id}
+                  className={`vv-card p-4 ${['confirmed', 'advance_paid', 'in_progress', 'completed'].includes(enquiry.status) ? 'vv-booking-card--confirmed' : ''}`}
+                >
                   <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
                     <div>
                       <span className="vv-kicker vv-kicker-sky">Catering Enquiry</span>
@@ -378,12 +483,25 @@ export default function UserDecoratorEnquiriesPage() {
                         {enquiry.eventType} · {dateLabel(enquiry.eventDate)} · {enquiry.city} · {enquiry.guestCount || enquiry.totalGuestCount} guests
                       </small>
                     </div>
-                    <span className={`vv-status-badge vv-status-${enquiry.status}`}>
-                      {enquiry.status === 'responded' ? 'Vendor Responded' : enquiry.status.replace('_', ' ')}
-                    </span>
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                      <ChatTriggerButton
+                        label="Chat with Vendor"
+                        unreadCount={unreadMap[`catering:${enquiry._id}`] || 0}
+                        onClick={() =>
+                          setChatTarget({
+                            serviceType: 'catering',
+                            inquiryId: enquiry._id,
+                            counterpartName: enquiry.catering?.companyName || 'Catering Partner',
+                          })
+                        }
+                      />
+                      <span className={`vv-status-badge vv-status-${enquiry.status}`}>
+                        {enquiry.status === 'responded' ? 'Vendor Responded' : enquiry.status.replace('_', ' ')}
+                      </span>
+                    </div>
                   </div>
 
-                  <EnquiryProgressTimeline status={enquiry.status} hasQuotation={Boolean(enquiry.quotation)} />
+                  <EnquiryProgressTimeline status={enquiry.status} hasQuotation={Boolean(enquiry.quotation)} advancePaid={enquiry.advancePaid} />
 
                   <div className="d-flex justify-content-end gap-2">
                     <Link to={`/user/catering-bookings/${enquiry._id}`} className="vv-btn-sky btn-sm">
@@ -454,6 +572,22 @@ export default function UserDecoratorEnquiriesPage() {
           </div>
         </div>
       )}
+
+      <InquiryChatDrawer
+        isOpen={Boolean(chatTarget)}
+        onClose={() => setChatTarget(null)}
+        serviceType={chatTarget?.serviceType || 'decoration'}
+        inquiryId={chatTarget?.inquiryId}
+        counterpartName={chatTarget?.counterpartName}
+        viewerRole="user"
+        onMessagesRead={(type, id) =>
+          setUnreadMap((prev) => {
+            const key = `${type}:${id}`;
+            if (!prev[key]) return prev;
+            return { ...prev, [key]: 0 };
+          })
+        }
+      />
     </UserPortalLayout>
   );
 }

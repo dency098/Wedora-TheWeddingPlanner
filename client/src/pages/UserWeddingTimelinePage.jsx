@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import UserPortalLayout from '../components/user/UserPortalLayout';
 import WedoraPageBanner from '../components/user/WedoraPageBanner';
 import { MarigoldAccent, OrnamentalDivider } from '../components/user/VivaahMotifs';
-import { getUserVenueBookings } from '../services/bookingService';
 import { getUserVenueEnquiries } from '../services/venueEnquiryService';
 import { getUserCateringInquiries } from '../services/cateringInquiryService';
 import { getUserDecoratorEnquiries } from '../services/decoratorEnquiryService';
@@ -69,17 +68,13 @@ export default function UserWeddingTimelinePage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      getUserVenueBookings().catch(() => []),
       getUserVenueEnquiries().catch(() => []),
       getUserCateringInquiries().catch(() => []),
       getUserDecoratorEnquiries().catch(() => []),
     ])
-      .then(([vBook, vEnq, cat, dec]) => {
+      .then(([vEnq, cat, dec]) => {
         if (!active) return;
-        const mergedVenues = Array.from(
-          new Map([...(vBook || []), ...(vEnq || [])].map((item) => [item._id, item])).values()
-        );
-        setVenueItems(mergedVenues);
+        setVenueItems(vEnq || []);
         setCateringItems(cat || []);
         setDecoratorItems(dec || []);
       })

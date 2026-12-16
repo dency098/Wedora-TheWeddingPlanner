@@ -50,6 +50,11 @@ export async function confirmVenueVisitProposal(id) {
   return response.data;
 }
 
+export async function confirmVenueVisitInterest(id, payload) {
+  const response = await api.post(`/venue-enquiries/${id}/visit-interest`, payload);
+  return response.data;
+}
+
 export async function confirmVenueBooking(id) {
   const response = await api.post(`/venue-enquiries/${id}/confirm-booking`);
   return response.data;
@@ -60,7 +65,3 @@ export async function rejectVenueBooking(id, payload) {
   return response.data;
 }
 
-export async function payVenueAdvance(id, payload) {
-  const response = await api.post(`/venue-enquiries/${id}/pay-advance`, payload || {});
-  return response.data;
-}

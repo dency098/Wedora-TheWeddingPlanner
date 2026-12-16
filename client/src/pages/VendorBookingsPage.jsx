@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getVendorVenues } from '../services/venueService';
+import AdvancePaymentRecord from '../components/AdvancePaymentRecord';
 import {
   createTestVenueEnquiry,
   getVendorVenueEnquiries,
@@ -8,30 +9,44 @@ import {
   respondVenueVisit,
   sendVenueQuotation,
 } from '../services/venueEnquiryService';
+import { getChatUnreadCounts } from '../services/chatService';
+import ChatTriggerButton from '../components/ChatTriggerButton';
+import InquiryChatDrawer from '../components/InquiryChatDrawer';
+import FeatherIcon from '../components/adminkit/FeatherIcon';
+import AdminStatusBadge from '../components/admin/AdminStatusBadge';
+import {
+  AdminEmptyState,
+  AdminFeedbackBanner,
+  AdminLoadingState,
+  AdminModal,
+} from '../components/admin/AdminPageStates';
+import {
+  formatDate,
+  formatINR,
+  formatShortId,
+  formatText,
+} from '../components/admin/adminFormatters';
 
-const dateLabel = (value) => {
-  if (!value) return 'TBD';
-  return new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-};
 const dateInputValue = (value) => (value ? new Date(value).toISOString().slice(0, 10) : '');
-const formatPrice = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
+
+const STATUS_TABS = [
+  { key: 'all', label: 'All Requests' },
+  { key: 'pending', label: 'Pending / Visits' },
+  { key: 'quotation_sent', label: 'Quotation Sent' },
+  { key: 'confirmed', label: 'Confirmed' },
+  { key: 'completed', label: 'Completed' },
+];
 
 export default function VendorBookingsPage() {
   const [enquiries, setEnquiries] = useState([]);
   const [vendorVenues, setVendorVenues] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [working, setWorking] = useState('');
 
-  // Simple Response Modal State
-  const [respondingEnquiry, setRespondingInquiry] = useState(null);
-  const [editingResponse, setEditingResponse] = useState(false);
-  const [responseForm, setResponseForm] = useState({
-    eventAvailabilities: [],
-    estimatedPrice: '',
-    vendorMessage: '',
-  });
   const [visitResponseEnquiry, setVisitResponseEnquiry] = useState(null);
   const [visitResponseForm, setVisitResponseForm] = useState({
     action: 'proposed',
@@ -39,43 +54,86 @@ export default function VendorBookingsPage() {
     proposedTime: '',
     vendorMessage: '',
   });
+  const [chatTarget, setChatTarget] = useState(null);
+  const [unreadCounts, setUnreadCounts] = useState({});
 
-  // Comprehensive Multi-Event Quotation Modal State
+  // Unified Availability Confirmation + Quotation Builder Modal State
   const [quotingEnquiry, setQuotingEnquiry] = useState(null);
+  const [availabilityMode, setAvailabilityMode] = useState('available');
+  const [availabilityConfirmed, setAvailabilityConfirmed] = useState(true);
+  const [unavailableReason, setUnavailableReason] = useState('');
+  const [alternativeDate, setAlternativeDate] = useState('');
   const [quoteForm, setQuoteForm] = useState({
     baseVenuePrice: 0,
     eventsBreakdown: [],
-    additionalServiceCharges: 0,
-    cateringCharges: 0,
-    decorationCharges: 0,
-    tax: 0,
-    discount: 0,
+    additionalCustomizationCharges: 0,
+    gstPercentage: 18,
     advancePercentage: 30,
+    discountPercentage: 0,
     validUntil: '',
     paymentTerms: '30% Advance on confirmation, balance 7 days before event.',
+    cancellationTerms: '',
     vendorNotes: '',
     termsAndConditions: '',
   });
-  const summary = enquiries.reduce((counts, enquiry) => {
-    counts.total += 1;
-    if (['pending', 'booking_requested'].includes(enquiry.status)) counts.pending += 1;
-    if (['confirmed', 'booking_confirmed'].includes(enquiry.status) || (enquiry.status === 'accepted' && enquiry.isBookingRecord)) {
-      counts.confirmed += 1;
-    }
-    if (enquiry.status === 'completed') counts.completed += 1;
-    return counts;
-  }, { total: 0, pending: 0, confirmed: 0, completed: 0 });
+
+  const summary = useMemo(() => {
+    return enquiries.reduce(
+      (counts, enquiry) => {
+        counts.total += 1;
+        if (['pending', 'booking_requested', 'visit_requested', 'visit_scheduled', 'visit_completed'].includes(enquiry.status)) {
+          counts.pending += 1;
+        }
+        if (['accepted', 'confirmed', 'booking_confirmed', 'advance_paid'].includes(enquiry.status)) {
+          counts.confirmed += 1;
+        }
+        if (enquiry.status === 'completed') counts.completed += 1;
+        return counts;
+      },
+      { total: 0, pending: 0, confirmed: 0, completed: 0 }
+    );
+  }, [enquiries]);
+
+  const filteredEnquiries = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return enquiries.filter((item) => {
+      if (statusFilter === 'pending') {
+        if (!['pending', 'booking_requested', 'visit_requested', 'visit_scheduled', 'visit_completed'].includes(item.status)) {
+          return false;
+        }
+      } else if (statusFilter === 'quotation_sent') {
+        if (!['quotation_sent', 'revision_requested'].includes(item.status)) return false;
+      } else if (statusFilter === 'confirmed') {
+        if (!['accepted', 'confirmed', 'booking_confirmed', 'advance_paid'].includes(item.status)) return false;
+      } else if (statusFilter === 'completed') {
+        if (item.status !== 'completed') return false;
+      }
+
+      if (!q) return true;
+      return (
+        String(item._id || '').toLowerCase().includes(q) ||
+        item.userName?.toLowerCase().includes(q) ||
+        item.user?.name?.toLowerCase().includes(q) ||
+        item.userEmail?.toLowerCase().includes(q) ||
+        item.venueName?.toLowerCase().includes(q) ||
+        item.venue?.venueName?.toLowerCase().includes(q) ||
+        item.city?.toLowerCase().includes(q)
+      );
+    });
+  }, [enquiries, statusFilter, search]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [enqData, venueList] = await Promise.all([
+      const [enqData, venueList, unread] = await Promise.all([
         getVendorVenueEnquiries(),
         getVendorVenues().catch(() => []),
+        getChatUnreadCounts('venue').catch(() => ({ counts: {} })),
       ]);
       setEnquiries(enqData || []);
       setVendorVenues(venueList || []);
+      setUnreadCounts(unread?.counts || {});
     } catch (apiError) {
       setError(apiError.response?.data?.message || apiError.message || 'Could not load your venue enquiries. Please try again.');
     } finally {
@@ -84,8 +142,30 @@ export default function VendorBookingsPage() {
   }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    let active = true;
+    Promise.all([
+      getVendorVenueEnquiries(),
+      getVendorVenues().catch(() => []),
+      getChatUnreadCounts('venue').catch(() => ({ counts: {} })),
+    ])
+      .then(([enqData, venueList, unread]) => {
+        if (!active) return;
+        setEnquiries(enqData || []);
+        setVendorVenues(venueList || []);
+        setUnreadCounts(unread?.counts || {});
+      })
+      .catch((apiError) => {
+        if (active) {
+          setError(apiError.response?.data?.message || apiError.message || 'Could not load your venue enquiries. Please try again.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleCreateTestEnquiry = async () => {
     if (!vendorVenues || vendorVenues.length === 0) {
@@ -99,71 +179,13 @@ export default function VendorBookingsPage() {
 
     try {
       await createTestVenueEnquiry(vendorVenues[0]._id);
-      setNotice('✓ Test Venue Enquiry created successfully! Check your inquiries list below.');
+      setNotice('Test venue enquiry created successfully. Review it in the list below.');
       await refresh();
     } catch (apiError) {
       setError(apiError.response?.data?.message || 'Failed to create test venue enquiry.');
     } finally {
       setWorking('');
     }
-  };
-
-  const openRespondModal = (enquiry, edit = false) => {
-    setRespondingInquiry(enquiry);
-    setEditingResponse(edit);
-    const schedule = enquiry.eventSchedule?.length ? enquiry.eventSchedule : [
-      { eventType: enquiry.eventType, eventDate: enquiry.eventDate, guestCount: enquiry.guestCount },
-    ];
-    const savedEvents = enquiry.response?.eventAvailabilities || [];
-    setResponseForm({
-      eventAvailabilities: schedule.map((item, eventIndex) => {
-        const saved = savedEvents.find((event) => event.eventIndex === eventIndex);
-        return {
-          eventIndex,
-          eventType: item.eventType || 'Function',
-          eventDate: dateInputValue(item.eventDate),
-          status: saved?.status || 'available',
-          reason: saved?.reason || '',
-          alternativeDate: dateInputValue(saved?.alternativeDate),
-        };
-      }),
-      estimatedPrice: String(enquiry.response?.estimatedPrice || enquiry.venue?.startingPrice || ''),
-      vendorMessage: enquiry.response?.vendorMessage || '',
-    });
-  };
-
-  const handleSendResponse = async (e) => {
-    e.preventDefault();
-    if (!respondingEnquiry) return;
-
-    setWorking(respondingEnquiry._id);
-    setError('');
-    setNotice('');
-
-    try {
-      await respondVenueEnquiry(respondingEnquiry._id, {
-        eventAvailabilities: responseForm.eventAvailabilities,
-        estimatedPrice: Number(responseForm.estimatedPrice || 0),
-        vendorMessage: responseForm.vendorMessage,
-        edit: editingResponse,
-      });
-      setNotice(editingResponse ? 'Availability response updated successfully.' : 'Availability response sent successfully.');
-      setRespondingInquiry(null);
-      await refresh();
-    } catch (apiError) {
-      setError(apiError.response?.data?.message || 'Failed to send response.');
-    } finally {
-      setWorking('');
-    }
-  };
-
-  const handleEventAvailabilityChange = (index, field, value) => {
-    setResponseForm((previous) => ({
-      ...previous,
-      eventAvailabilities: previous.eventAvailabilities.map((event, eventIndex) => (
-        eventIndex === index ? { ...event, [field]: value } : event
-      )),
-    }));
   };
 
   const handleVisitResponse = async (event) => {
@@ -174,9 +196,11 @@ export default function VendorBookingsPage() {
     setNotice('');
     try {
       await respondVenueVisit(visitResponseEnquiry._id, visitResponseForm);
-      setNotice(visitResponseForm.action === 'proposed'
-        ? 'Alternative venue visit time proposed.'
-        : `Venue visit ${visitResponseForm.action}.`);
+      setNotice(
+        visitResponseForm.action === 'proposed'
+          ? 'Alternative venue visit time proposed.'
+          : `Venue visit ${visitResponseForm.action}.`
+      );
       setVisitResponseEnquiry(null);
       await refresh();
     } catch (apiError) {
@@ -186,8 +210,6 @@ export default function VendorBookingsPage() {
     }
   };
 
-  // QUOTATION BUILDER HANDLERS
-  // MODULE 3: QUOTATION BUILDER & SMART PRICING HANDLERS
   const openQuotationModal = (enquiry) => {
     const schedule = enquiry.eventSchedule?.length
       ? enquiry.eventSchedule
@@ -216,6 +238,10 @@ export default function VendorBookingsPage() {
     defaultValid.setDate(defaultValid.getDate() + 14);
 
     setQuotingEnquiry(enquiry);
+    setAvailabilityMode('available');
+    setAvailabilityConfirmed(true);
+    setUnavailableReason('');
+    setAlternativeDate('');
     setQuoteForm({
       quotationNumber: enquiry.quotation?.quotationNumber || `QTN-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
       quotationDate: enquiry.quotation?.quotationDate
@@ -245,7 +271,6 @@ export default function VendorBookingsPage() {
     setQuoteForm((prev) => ({ ...prev, eventsBreakdown: updated }));
   };
 
-  // Live calculation helper for Module 3 Smart Pricing
   const calculateSmartPricing = () => {
     const base = Number(quoteForm.baseVenuePrice || 0);
     const eventCharges = (quoteForm.eventsBreakdown || []).reduce((sum, item) => sum + Number(item.charge || 0), 0);
@@ -263,7 +288,6 @@ export default function VendorBookingsPage() {
     const advPct = Number(quoteForm.advancePercentage || 30);
     const advanceAmount = Math.round(finalPayable * (advPct / 100));
 
-    // Automated Security Deposit Rule: Base Venue Price + ₹1,00,000 extra security surplus
     const securityDeposit = base + 100000;
     const totalPayableAtBooking = advanceAmount + securityDeposit;
     const remainingBalance = Math.max(0, finalPayable - advanceAmount);
@@ -290,6 +314,34 @@ export default function VendorBookingsPage() {
     setNotice('');
 
     try {
+      if (availabilityMode === 'not_available') {
+        const schedule = quotingEnquiry.eventSchedule?.length
+          ? quotingEnquiry.eventSchedule
+          : [{ eventType: quotingEnquiry.eventType, eventDate: quotingEnquiry.eventDate }];
+        await respondVenueEnquiry(quotingEnquiry._id, {
+          eventAvailabilities: schedule.map((item, eventIndex) => ({
+            eventIndex,
+            eventDate: dateInputValue(item.eventDate),
+            status: 'not_available',
+            reason: unavailableReason.trim() || 'Requested date is unavailable.',
+            ...(eventIndex === 0 && alternativeDate ? { alternativeDate } : {}),
+          })),
+          estimatedPrice: 0,
+          vendorMessage: quoteForm.vendorNotes || unavailableReason.trim() || 'Requested dates are unavailable.',
+          edit: Boolean(quotingEnquiry.response?.eventAvailabilities?.length),
+        });
+        setNotice('Availability decline response sent to the customer.');
+        setQuotingEnquiry(null);
+        await refresh();
+        return;
+      }
+
+      if (!availabilityConfirmed) {
+        setError('Please confirm that the requested date(s) and venue are available before submitting the quotation.');
+        setWorking('');
+        return;
+      }
+
       const computed = calculateSmartPricing();
       await sendVenueQuotation(quotingEnquiry._id, {
         customQuotationNumber: quoteForm.quotationNumber,
@@ -312,266 +364,398 @@ export default function VendorBookingsPage() {
         cancellationTerms: quoteForm.cancellationTerms,
         vendorNotes: quoteForm.vendorNotes,
         termsAndConditions: quoteForm.termsAndConditions,
+        availabilityConfirmed: true,
         revise: Boolean(quotingEnquiry.quotation),
       });
-      setNotice('✓ Formal itemized quotation with automated deposit calculation sent successfully.');
+      setNotice('Availability confirmed and formal quotation sent to the customer.');
       setQuotingEnquiry(null);
       await refresh();
     } catch (apiError) {
-      setError(apiError.response?.data?.message || 'Failed to send formal quotation.');
+      setError(apiError.response?.data?.message || 'Failed to submit response with quotation.');
     } finally {
       setWorking('');
     }
   };
 
   return (
-    <main className="venue-management-page vendor-bookings-page container py-4">
-      <header className="venue-management-heading d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom flex-wrap gap-3">
+    <main className="venue-management-page vendor-bookings-page">
+      <header className="admin-page-header">
         <div>
-          <p className="eyebrow text-uppercase text-primary fw-bold mb-1" style={{ fontSize: '0.8rem' }}>Vendor Workspace</p>
-          <h1 className="h2 fw-bold text-dark mb-1">Manage Bookings</h1>
-          <p className="text-muted small mb-0">Review customer requests, manage event schedules, and respond with availability and pricing.</p>
+          <span className="admin-page-eyebrow">
+            <FeatherIcon name="map-pin" size={13} />
+            Vendor Workspace
+          </span>
+          <h1 className="admin-page-title">Venue Enquiries &amp; Bookings</h1>
+          <p className="admin-page-subtitle">
+            Review couple enquiries, confirm site visits, and issue itemized venue quotations.
+          </p>
         </div>
-        <div className="d-flex gap-2 flex-wrap">
+        <div className="admin-page-actions">
           <button
             type="button"
-            className="btn btn-success fw-bold"
+            className="admin-btn admin-btn-approve"
             disabled={working === 'test-enquiry'}
             onClick={handleCreateTestEnquiry}
           >
-            {working === 'test-enquiry' ? 'Generating Test Enquiry…' : '🏰 Send Test Venue Enquiry'}
+            <FeatherIcon name="plus" size={14} />
+            <span>{working === 'test-enquiry' ? 'Generating…' : 'Send Test Venue Enquiry'}</span>
           </button>
-          <Link className="btn btn-outline-secondary" to="/vendor/services">Manage Services</Link>
+          <button
+            type="button"
+            className="admin-btn admin-btn-secondary"
+            onClick={refresh}
+            disabled={loading}
+          >
+            <FeatherIcon name="refresh-cw" size={14} />
+            <span>Refresh</span>
+          </button>
+          <Link className="admin-btn admin-btn-secondary" to="/vendor/services">
+            <FeatherIcon name="briefcase" size={14} />
+            <span>Manage Services</span>
+          </Link>
         </div>
       </header>
 
-      {notice && <div className="alert alert-success small mb-4" role="status">{notice}</div>}
-      {error && (
-        <div className="alert alert-danger d-flex justify-content-between align-items-center mb-4" role="alert">
+      <AdminFeedbackBanner type="success" message={notice} onDismiss={() => setNotice('')} />
+      <AdminFeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
+
+      {/* Summary KPIs */}
+      <div className="admin-kpi-grid cols-4">
+        <div className="admin-kpi-card">
           <div>
-            <strong>Error:</strong> {error}
+            <div className="admin-kpi-label">Total Requests</div>
+            <div className="admin-kpi-value">{loading ? '—' : summary.total}</div>
+            <div className="admin-kpi-meta">Venue bookings &amp; enquiries</div>
           </div>
-          <button type="button" className="btn btn-sm btn-outline-danger" onClick={refresh}>
-            🔄 Retry Loading
-          </button>
+          <div className="admin-kpi-icon"><FeatherIcon name="message-square" size={18} /></div>
         </div>
-      )}
-
-      {loading && <div className="vendor-bookings-loading text-center py-5 text-muted" role="status">Loading bookings and enquiries…</div>}
-
-      {!loading && !error && (
-        <section className="row row-cols-2 row-cols-xl-4 g-3 vendor-booking-summary-grid mb-4" aria-label="Booking summary">
-          <div className="col"><article className="card vendor-booking-summary-card h-100">
-            <span className="summary-card-mark" aria-hidden="true"></span>
-            <span>Total requests</span>
-            <strong>{summary.total}</strong>
-            <small>Bookings and venue enquiries</small>
-          </article></div>
-          <div className="col"><article className="card vendor-booking-summary-card h-100">
-            <span className="summary-card-mark" aria-hidden="true"></span>
-            <span>Pending</span>
-            <strong>{summary.pending}</strong>
-            <small>Awaiting your response</small>
-          </article></div>
-          <div className="col"><article className="card vendor-booking-summary-card h-100">
-            <span className="summary-card-mark" aria-hidden="true"></span>
-            <span>Confirmed</span>
-            <strong>{summary.confirmed}</strong>
-            <small>Confirmed bookings</small>
-          </article></div>
-          <div className="col"><article className="card vendor-booking-summary-card h-100">
-            <span className="summary-card-mark" aria-hidden="true"></span>
-            <span>Completed</span>
-            <strong>{summary.completed}</strong>
-            <small>Completed bookings</small>
-          </article></div>
-        </section>
-      )}
-
-      {!loading && !error && enquiries.length === 0 && (
-        <div className="card vendor-bookings-empty text-center p-5 border-dashed">
-          <h2 className="h4 fw-bold text-dark mb-2">No venue enquiries received yet.</h2>
-          <p className="text-muted small mb-3">You can click "Send Test Venue Enquiry" above to generate a multi-date test enquiry for development testing.</p>
+        <div className="admin-kpi-card tone-amber">
           <div>
+            <div className="admin-kpi-label">Pending / Visits</div>
+            <div className="admin-kpi-value">{loading ? '—' : summary.pending}</div>
+            <div className="admin-kpi-meta">Awaiting action or visit</div>
+          </div>
+          <div className="admin-kpi-icon"><FeatherIcon name="clock" size={18} /></div>
+        </div>
+        <div className="admin-kpi-card tone-green">
+          <div>
+            <div className="admin-kpi-label">Confirmed</div>
+            <div className="admin-kpi-value">{loading ? '—' : summary.confirmed}</div>
+            <div className="admin-kpi-meta">Accepted &amp; advance paid</div>
+          </div>
+          <div className="admin-kpi-icon"><FeatherIcon name="check-circle" size={18} /></div>
+        </div>
+        <div className="admin-kpi-card tone-blue">
+          <div>
+            <div className="admin-kpi-label">Completed</div>
+            <div className="admin-kpi-value">{loading ? '—' : summary.completed}</div>
+            <div className="admin-kpi-meta">Finished events</div>
+          </div>
+          <div className="admin-kpi-icon"><FeatherIcon name="award" size={18} /></div>
+        </div>
+      </div>
+
+      {/* Filter & Search Toolbar */}
+      <div className="admin-toolbar">
+        <div className="admin-segmented-tabs" role="group" aria-label="Filter venue enquiries">
+          {STATUS_TABS.map((tab) => (
             <button
+              key={tab.key}
               type="button"
-              className="btn btn-outline-primary fw-bold"
-              onClick={handleCreateTestEnquiry}
+              className={`admin-segmented-tab ${statusFilter === tab.key ? 'active' : ''}`}
+              onClick={() => setStatusFilter(tab.key)}
             >
-              Generate Test Enquiry Now
+              <span>{tab.label}</span>
             </button>
+          ))}
+        </div>
+
+        <div className="admin-toolbar-right">
+          <div className="admin-search-input-wrap">
+            <FeatherIcon name="search" size={15} />
+            <input
+              type="search"
+              className="form-control form-control-sm"
+              placeholder="Search couple, venue, city, or ID…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
         </div>
+      </div>
+
+      {loading && <AdminLoadingState message="Loading venue bookings and enquiries…" />}
+
+      {!loading && !error && filteredEnquiries.length === 0 && (
+        <AdminEmptyState
+          icon="map-pin"
+          title="No venue enquiries found"
+          description={
+            search || statusFilter !== 'all'
+              ? 'Try clearing your search or status filter.'
+              : 'Incoming couple enquiries for your venues will appear here, or you can generate a test enquiry above.'
+          }
+          action={
+            enquiries.length === 0 && (
+              <button
+                type="button"
+                className="admin-btn admin-btn-primary admin-btn-sm"
+                onClick={handleCreateTestEnquiry}
+              >
+                <FeatherIcon name="plus" size={14} />
+                <span>Generate Test Enquiry</span>
+              </button>
+            )
+          }
+        />
       )}
 
-      {!loading && enquiries.length > 0 && (
-        <div className="row g-4">
-          {enquiries.map((enquiry) => {
-            const schedule = enquiry.eventSchedule && enquiry.eventSchedule.length > 0
-              ? enquiry.eventSchedule
-              : [{ eventType: enquiry.eventType, eventDate: enquiry.eventDate, guestCount: enquiry.guestCount, city: enquiry.city }];
-            
+      {!loading && filteredEnquiries.length > 0 && (
+        <div className="admin-entity-list">
+          {filteredEnquiries.map((enquiry) => {
+            const schedule =
+              enquiry.eventSchedule && enquiry.eventSchedule.length > 0
+                ? enquiry.eventSchedule
+                : [
+                    {
+                      eventType: enquiry.eventType,
+                      eventDate: enquiry.eventDate,
+                      guestCount: enquiry.guestCount,
+                      city: enquiry.city,
+                    },
+                  ];
+
             const q = enquiry.quotation;
-            const bookingAmount = q?.totalEstimatedAmount ?? enquiry.response?.estimatedPrice ?? enquiry.estimatedPrice;
+            const bookingAmount =
+              q?.finalPayableAmountAfterDiscount ??
+              q?.totalEstimatedAmount ??
+              q?.estimatedTotal ??
+              enquiry.response?.estimatedPrice ??
+              enquiry.estimatedPrice;
 
             return (
-              <div className="col-12" key={enquiry._id}>
-                <div
-                  className="card vendor-enquiry-card shadow-sm border rounded-3 p-4 bg-white"
-                  data-test-enquiry={enquiry.isTest ? 'true' : undefined}
-                >
-                  <div className="vendor-enquiry-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-                    <div>
-                      <div className="d-flex align-items-center gap-2 mb-1">
-                        <span className="badge vendor-enquiry-type px-2 py-1">
-                          {enquiry.isBookingRecord ? 'Venue booking' : 'Venue enquiry'} <span aria-hidden="true">·</span> {schedule.length} function{schedule.length > 1 ? 's' : ''}
-                        </span>
-                        {enquiry.isTest && (
-                          <span className="badge vendor-test-badge px-2 py-1">
-                            Test enquiry
-                          </span>
-                        )}
-                        {q?.quotationStatus && (
-                          <span className={`badge vendor-quote-badge vendor-quote-${q.quotationStatus} px-2 py-1`}>
-                            Quote {q.quotationStatus.replace('_', ' ')}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="h5 fw-bold text-dark mb-1">
-                        {enquiry.userName || enquiry.user?.name || 'Customer'}
-                      </h3>
-                      <p className="vendor-customer-contact text-muted small mb-0">
-                        <span>{enquiry.userEmail || enquiry.user?.email || 'Email not provided'}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{enquiry.userPhone || enquiry.user?.phone || 'Phone not provided'}</span>
-                      </p>
+              <article
+                className="admin-entity-card"
+                key={enquiry._id}
+                data-test-enquiry={enquiry.isTest ? 'true' : undefined}
+              >
+                <div className="admin-entity-head">
+                  <div className="min-w-0">
+                    <div className="admin-entity-subline mb-1">
+                      <span className="admin-category-pill pill-venue">
+                        {enquiry.isBookingRecord ? 'Venue Booking' : 'Venue Enquiry'} · {schedule.length} function{schedule.length > 1 ? 's' : ''}
+                      </span>
+                      <span className="badge bg-light text-dark border font-monospace" title={`Record ID: ${enquiry._id}`}>
+                        ID {formatShortId(enquiry._id)}
+                      </span>
+                      {enquiry.isTest && <span className="admin-tag-chip">Test Enquiry</span>}
                     </div>
-
-                    <span className={`badge vendor-enquiry-status vendor-status-${enquiry.status}`}>
-                      {enquiry.status === 'quotation_sent' ? 'Quotation sent' : enquiry.status.replace('_', ' ')}
-                    </span>
+                    <h2 className="admin-entity-title">{formatText(enquiry.userName || enquiry.user?.name, 'Customer')}</h2>
+                    <div className="admin-entity-subline">
+                      <span className="d-inline-flex align-items-center gap-1">
+                        <FeatherIcon name="mail" size={12} />
+                        {formatText(enquiry.userEmail || enquiry.user?.email)}
+                      </span>
+                      <span className="d-inline-flex align-items-center gap-1">
+                        <FeatherIcon name="phone" size={12} />
+                        {formatText(enquiry.userPhone || enquiry.user?.phone)}
+                      </span>
+                    </div>
                   </div>
 
-                  {/* MULTI-DATE SCHEDULE BREAKDOWN */}
-                  <div className="vendor-enquiry-schedule p-3 bg-light rounded border mb-3">
-                    <h4 className="h6 fw-bold text-dark mb-2">Event schedule</h4>
+                  <div className="d-flex align-items-center gap-2 flex-wrap flex-shrink-0">
+                    <ChatTriggerButton
+                      label="Chat with Client"
+                      unreadCount={unreadCounts[`venue:${enquiry._id}`] || 0}
+                      onClick={() =>
+                        setChatTarget({
+                          serviceType: 'venue',
+                          inquiryId: enquiry._id,
+                          counterpartName: enquiry.userName || enquiry.user?.name || 'Client',
+                        })
+                      }
+                    />
+                    <AdminStatusBadge status={enquiry.status} />
+                    {q?.quotationStatus && (
+                      <AdminStatusBadge status={q.quotationStatus} label={`Quote: ${q.quotationStatus.replaceAll('_', ' ')}`} />
+                    )}
+                  </div>
+                </div>
+
+                {/* Metadata Grid */}
+                <div className="admin-meta-grid">
+                  <div>
+                    <span className="admin-meta-item-label">Requested Venue</span>
+                    <span className="admin-meta-item-value">
+                      {formatText(enquiry.venueName || enquiry.venue?.venueName)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="admin-meta-item-label">City / Location</span>
+                    <span className="admin-meta-item-value">{formatText(enquiry.city)}</span>
+                  </div>
+                  <div>
+                    <span className="admin-meta-item-label">Client Budget</span>
+                    <span className="admin-meta-item-value">{formatText(enquiry.budget, 'Not specified')}</span>
+                  </div>
+                  <div>
+                    <span className="admin-meta-item-label">Booking / Quoted Amount</span>
+                    <span className="admin-meta-item-value" style={{ color: '#493449' }}>
+                      {bookingAmount !== undefined && bookingAmount !== null ? formatINR(bookingAmount) : 'Not quoted yet'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Event Schedule */}
+                <div className="admin-section-box">
+                  <div className="admin-section-box-title">
+                    <FeatherIcon name="calendar" size={14} />
+                    Event Schedule ({schedule.length} Function{schedule.length > 1 ? 's' : ''})
+                  </div>
+                  <div className="row g-2">
+                    {schedule.map((item, idx) => (
+                      <div className="col-12 col-md-4" key={idx}>
+                        <div className="p-2 bg-white border rounded small h-100">
+                          <strong className="d-block text-dark">{item.eventType || 'Function'}</strong>
+                          <div className="text-muted mt-1">Date: <strong className="text-dark">{formatDate(item.eventDate, { utc: true })}</strong></div>
+                          <div className="text-muted">Guests: <strong className="text-dark">{item.guestCount || '—'}</strong></div>
+                          {(item.startTime || item.endTime) && (
+                            <div className="text-muted">
+                              Time: <strong className="text-dark">{item.startTime || '—'}{item.endTime ? `–${item.endTime}` : ''}</strong>
+                            </div>
+                          )}
+                          {item.requirements && <div className="text-secondary mt-1">{item.requirements}</div>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-2 small text-muted">
+                    <strong>Services Needed:</strong>{' '}
+                    {[
+                      enquiry.cateringRequired && 'Catering',
+                      enquiry.decorationRequired && 'Decoration',
+                      enquiry.djRequired && 'DJ',
+                    ]
+                      .filter(Boolean)
+                      .join(', ') || 'Venue Only'}
+                  </div>
+                </div>
+
+                {enquiry.advancePaid && (
+                  <div className="mb-2">
+                    <AdvancePaymentRecord
+                      paid={enquiry.advancePaid}
+                      paidAmount={enquiry.advancePaidAmount}
+                      paymentReference={enquiry.paymentReference}
+                      transactionId={enquiry.razorpayPaymentId}
+                      paidAt={enquiry.advancePaidAt}
+                      paymentMethod={enquiry.paymentMethod}
+                    />
+                  </div>
+                )}
+
+                {enquiry.message && (
+                  <div className="admin-callout">
+                    <span>
+                      <strong>Customer Message:</strong> “{enquiry.message}”
+                    </span>
+                  </div>
+                )}
+
+                {/* Saved Availability Response */}
+                {enquiry.response?.eventAvailabilities?.length > 0 && (
+                  <div className="admin-section-box">
+                    <div className="admin-section-box-title">
+                      <FeatherIcon name="check-circle" size={14} />
+                      Saved Availability Response
+                    </div>
                     <div className="row g-2">
-                      {schedule.map((item, idx) => (
-                        <div className="col-12 col-md-4" key={idx}>
-                          <div className="vendor-event-card p-2 border bg-white rounded small">
-                            <strong className="d-block text-primary">{item.eventType || 'Function'}</strong>
-                            <div className="vendor-event-meta"><span>Date</span><strong>{dateLabel(item.eventDate)}</strong></div>
-                            <div className="vendor-event-meta"><span>Guests</span><strong>{item.guestCount}</strong></div>
-                            {(item.startTime || item.endTime) && (
-                              <div className="vendor-event-meta"><span>Time</span><strong>{item.startTime || '—'}{item.endTime ? `–${item.endTime}` : ''}</strong></div>
+                      {enquiry.response.eventAvailabilities.map((ev) => (
+                        <div className="col-12 col-md-6" key={ev.eventIndex}>
+                          <div className="p-2 bg-white border rounded small">
+                            <div className="d-flex justify-content-between align-items-center gap-2">
+                              <strong>{ev.eventType} · {formatDate(ev.eventDate, { utc: true })}</strong>
+                              <AdminStatusBadge status={ev.status === 'available' ? 'approved' : ev.status === 'not_available' ? 'rejected' : 'pending'} label={ev.status.replaceAll('_', ' ')} />
+                            </div>
+                            {ev.reason && <p className="mb-0 mt-1 text-muted">{ev.reason}</p>}
+                            {ev.alternativeDate && (
+                              <p className="mb-0 mt-1 text-dark">Alternative: <strong>{formatDate(ev.alternativeDate, { utc: true })}</strong></p>
                             )}
-                            {item.requirements && <div className="vendor-event-requirements"><span>Requirements</span>{item.requirements}</div>}
-                            {item.notes && <div className="text-muted fst-italic mt-1">"{item.notes}"</div>}
                           </div>
                         </div>
                       ))}
                     </div>
                   </div>
+                )}
 
-                  {/* ADDITIONAL ENQUIRY FIELDS */}
-                  <div className="vendor-enquiry-details row g-3 p-3 bg-white rounded border mb-3 text-secondary small">
-                    <div className="col-6 col-md-3">
-                      <span className="d-block text-muted">Requested Venue</span>
-                      <strong className="text-dark fs-6">{enquiry.venueName || enquiry.venue?.venueName}</strong>
-                    </div>
-                    <div className="col-6 col-md-3">
-                      <span className="d-block text-muted">City / Location</span>
-                      <strong className="text-dark fs-6">{enquiry.city}</strong>
-                    </div>
-                    <div className="col-6 col-md-3">
-                      <span className="d-block text-muted">Budget Range</span>
-                      <strong className="text-dark fs-6">{enquiry.budget || 'Not specified'}</strong>
-                    </div>
-                    <div className="col-6 col-md-3">
-                      <span className="d-block text-muted">Services Needed</span>
-                      <strong className="text-dark fs-6">
-                        {[
-                          enquiry.cateringRequired && 'Catering',
-                          enquiry.decorationRequired && 'Decoration',
-                          enquiry.djRequired && 'DJ',
-                        ].filter(Boolean).join(', ') || 'Venue Only'}
-                      </strong>
-                    </div>
-                    <div className="col-6 col-md-3">
-                      <span className="d-block text-muted">Booking amount</span>
-                      <strong className="text-dark fs-6">{bookingAmount !== undefined && bookingAmount !== null ? formatPrice(bookingAmount) : 'Not quoted yet'}</strong>
-                    </div>
-                    <div className="col-12 col-md-6">
-                      <span className="d-block text-muted">Record ID</span>
-                      <strong className="vendor-booking-id text-dark">{enquiry._id}</strong>
-                    </div>
-                  </div>
-
-                  {enquiry.message && (
-                    <div className="vendor-customer-message p-3 rounded mb-3 small text-dark">
-                      <strong>Customer Message:</strong> "{enquiry.message}"
-                    </div>
-                  )}
-
-                  {enquiry.response?.eventAvailabilities?.length > 0 && (
-                    <section className="vendor-availability-response p-3 rounded mb-3 small" aria-label="Saved availability response">
-                      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                        <strong className="fs-6">Availability response</strong>
-                        <span className="badge text-bg-light">Saved {enquiry.response.respondedAt ? dateLabel(enquiry.response.respondedAt) : ''}</span>
+                {/* Venue Visit Request */}
+                {enquiry.visit && (
+                  <div className="admin-section-box">
+                    <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                      <div className="admin-section-box-title mb-0">
+                        <FeatherIcon name="clock" size={14} />
+                        Venue Visit Request
                       </div>
-                      <div className="row g-2">
-                        {enquiry.response.eventAvailabilities.map((event) => (
-                          <div className="col-12 col-md-6" key={event.eventIndex}>
-                            <div className="p-2 bg-white border rounded h-100">
-                              <strong>{event.eventType} · {dateLabel(event.eventDate)}</strong>
-                              <div className="mt-1">
-                                <span className={`badge ${event.status === 'available' ? 'text-bg-success' : event.status === 'not_available' ? 'text-bg-danger' : 'text-bg-warning'}`}>
-                                  {event.status.replaceAll('_', ' ')}
-                                </span>
-                              </div>
-                              {event.reason && <p className="mb-0 mt-1">{event.reason}</p>}
-                              {event.alternativeDate && <p className="mb-0 mt-1">Alternative: <strong>{dateLabel(event.alternativeDate)}</strong></p>}
-                            </div>
-                          </div>
-                        ))}
+                      <AdminStatusBadge status={`visit_${enquiry.visit.status || 'requested'}`} label={enquiry.visit.status?.replaceAll('_', ' ')} />
+                    </div>
+                    <div className="admin-kv-grid small">
+                      <div>
+                        <span className="admin-kv-label">Requested Slot</span>
+                        <span className="admin-kv-value">
+                          {formatDate(enquiry.visit.preferredDate, { utc: true })} at {enquiry.visit.preferredTime}
+                        </span>
                       </div>
-                      {enquiry.response.vendorMessage && <p className="mb-0 mt-2">{enquiry.response.vendorMessage}</p>}
-                    </section>
-                  )}
-
-                  {enquiry.visit && (
-                    <section className="vendor-visit-summary p-3 rounded mb-3 small" aria-label="Venue visit request">
-                      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                        <strong className="fs-6">Venue visit</strong>
-                        <span className="badge text-bg-light">{enquiry.visit.status?.replaceAll('_', ' ')}</span>
+                      <div>
+                        <span className="admin-kv-label">Visitors</span>
+                        <span className="admin-kv-value">{enquiry.visit.visitorCount}</span>
                       </div>
-                      <div className="row g-2">
-                        <div className="col-12 col-md-6">Requested: <strong>{dateLabel(enquiry.visit.preferredDate)} at {enquiry.visit.preferredTime}</strong></div>
-                        <div className="col-12 col-md-6">Visitors: <strong>{enquiry.visit.visitorCount}</strong></div>
-                        <div className="col-12">Accepted quotation: <strong>Revision {enquiry.visit.quotationRevision}</strong></div>
-                        {enquiry.visit.message && <div className="col-12">Customer message: {enquiry.visit.message}</div>}
-                        {enquiry.visit.proposedDate && <div className="col-12">Proposed time: <strong>{dateLabel(enquiry.visit.proposedDate)} at {enquiry.visit.proposedTime}</strong></div>}
-                        {enquiry.visit.vendorMessage && <div className="col-12">Your response: {enquiry.visit.vendorMessage}</div>}
+                    </div>
+                    {enquiry.visit.message && <p className="small text-muted mt-2 mb-0">Customer note: {enquiry.visit.message}</p>}
+                    {enquiry.visit.proposedDate && (
+                      <p className="small text-dark mt-1 mb-0">
+                        Proposed slot: <strong>{formatDate(enquiry.visit.proposedDate, { utc: true })} at {enquiry.visit.proposedTime}</strong>
+                      </p>
+                    )}
+                    {enquiry.visit.userInterestConfirmed && (
+                      <div className="admin-callout admin-callout-success mt-2 mb-0">
+                        <span>Client visited and confirmed interest — quotation unlocked.</span>
                       </div>
-                        {enquiry.visit.status === 'proposed' && (
-                          <p className="small text-muted mt-2 mb-0">Awaiting the customer’s confirmation of your proposed time.</p>
+                    )}
+                    {enquiry.visit.status === 'accepted' && !enquiry.visit.userInterestConfirmed && (
+                      <div className="small text-muted mt-2">
+                        Visit confirmed. Awaiting client&apos;s post-visit interest confirmation before sending quotation.
+                      </div>
+                    )}
+                    {['requested', 'proposed'].includes(enquiry.visit.status) && (
+                      <div className="d-flex flex-wrap gap-2 mt-3">
+                        {enquiry.visit.status === 'requested' && (
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn-approve admin-btn-sm"
+                            disabled={working === `visit-${enquiry._id}`}
+                            onClick={async () => {
+                              setWorking(`visit-${enquiry._id}`);
+                              setError('');
+                              try {
+                                await respondVenueVisit(enquiry._id, { action: 'accepted' });
+                                setNotice('Venue visit accepted.');
+                                await refresh();
+                              } catch (apiError) {
+                                setError(apiError.response?.data?.message || 'Could not accept the venue visit.');
+                              } finally {
+                                setWorking('');
+                              }
+                            }}
+                          >
+                            <FeatherIcon name="check-circle" size={13} />
+                            <span>Accept Visit Time</span>
+                          </button>
                         )}
-                        {['requested', 'proposed'].includes(enquiry.visit.status) && (
-                          <div className="d-flex flex-wrap gap-2 mt-3">
-                            {enquiry.visit.status === 'requested' && <button type="button" className="btn btn-sm btn-success" disabled={working === `visit-${enquiry._id}`} onClick={async () => {
-                            setWorking(`visit-${enquiry._id}`);
-                            setError('');
-                            try {
-                              await respondVenueVisit(enquiry._id, { action: 'accepted' });
-                              setNotice('Venue visit accepted.');
-                              await refresh();
-                            } catch (apiError) {
-                              setError(apiError.response?.data?.message || 'Could not accept the venue visit.');
-                            } finally {
-                              setWorking('');
-                            }
-                          }}>Accept visit time</button>}
-                          <button type="button" className="btn btn-sm btn-outline-danger" disabled={working === `visit-${enquiry._id}`} onClick={async () => {
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn-danger-outline admin-btn-sm"
+                          disabled={working === `visit-${enquiry._id}`}
+                          onClick={async () => {
                             setWorking(`visit-${enquiry._id}`);
                             setError('');
                             try {
@@ -583,426 +767,526 @@ export default function VendorBookingsPage() {
                             } finally {
                               setWorking('');
                             }
-                          }}>Decline</button>
-                          <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => {
+                          }}
+                        >
+                          <FeatherIcon name="x-circle" size={13} />
+                          <span>Decline</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn-secondary admin-btn-sm"
+                          onClick={() => {
                             setVisitResponseEnquiry(enquiry);
                             setVisitResponseForm({ action: 'proposed', proposedDate: '', proposedTime: '', vendorMessage: '' });
-                          }}>Propose another time</button>
-                        </div>
-                      )}
-                    </section>
-                  )}
-
-                  {/* FORMAL QUOTATION RECORD */}
-                  {q && (
-                    <div className="vendor-quotation-summary p-3 rounded mb-3 small">
-                      <div className="d-flex justify-content-between align-items-center mb-2">
-                        <strong className="fs-6">Formal quotation</strong>
-                        <span className="badge">{q.quotationStatus?.replace('_', ' ')}</span>
+                          }}
+                        >
+                          <FeatherIcon name="clock" size={13} />
+                          <span>Propose Another Time</span>
+                        </button>
                       </div>
-                      <div className="row g-2 text-dark">
-                        <div className="col-6 col-md-3">Base Rental: <strong>{formatPrice(q.baseVenuePrice)}</strong></div>
-                        <div className="col-6 col-md-3">Per-Event Total: <strong>{formatPrice(q.perEventTotal)}</strong></div>
-                        <div className="col-6 col-md-3">Discount: <strong className="text-danger">-{formatPrice(q.discount)}</strong></div>
-                        <div className="col-6 col-md-3">Grand Total: <strong className="vendor-quotation-total fs-6">{formatPrice(q.totalEstimatedAmount)}</strong></div>
-                        <div className="col-6 col-md-3">Advance Required ({q.advancePercentage}%): <strong>{formatPrice(q.advanceAmount)}</strong></div>
-                        <div className="col-6 col-md-3">Remaining Balance: <strong>{formatPrice(q.remainingAmount)}</strong></div>
-                      </div>
-                      {q.userRevisionNotes && (
-                        <div className="p-2 bg-white border border-warning rounded mt-2 text-danger">
-                          <strong>Customer Revision Feedback:</strong> "{q.userRevisionNotes}"
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* ACTION BUTTONS */}
-                  <div className="vendor-enquiry-actions d-flex justify-content-end gap-2 flex-wrap">
-                    {(!enquiry.isBookingRecord || !enquiry.response?.eventAvailabilities?.length) && (
-                      <button
-                        type="button"
-                        className="btn btn-outline-primary"
-                        disabled={working === enquiry._id}
-                        onClick={() => openRespondModal(enquiry, Boolean(enquiry.response?.eventAvailabilities?.length))}
-                      >
-                        {enquiry.response?.eventAvailabilities?.length ? 'Edit Response' : 'Respond to Availability'}
-                      </button>
                     )}
+                  </div>
+                )}
+
+                {/* Formal Quotation Summary */}
+                {q && (
+                  <div className="admin-section-box mb-0">
+                    <div className="d-flex justify-content-between align-items-center mb-2">
+                      <div className="admin-section-box-title mb-0">
+                        <FeatherIcon name="file-text" size={14} />
+                        Formal Quotation
+                      </div>
+                      <AdminStatusBadge status={q.quotationStatus || 'sent'} />
+                    </div>
+                    <div className="admin-meta-grid cols-3 my-0">
+                      <div>
+                        <span className="admin-meta-item-label">Base Rental</span>
+                        <span className="admin-meta-item-value">{formatINR(q.baseVenuePrice)}</span>
+                      </div>
+                      <div>
+                        <span className="admin-meta-item-label">Per-Event Total</span>
+                        <span className="admin-meta-item-value">{formatINR(q.perEventTotal)}</span>
+                      </div>
+                      <div>
+                        <span className="admin-meta-item-label">Grand Total</span>
+                        <span className="admin-meta-item-value" style={{ color: '#493449' }}>
+                          {formatINR(q.totalEstimatedAmount)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="admin-meta-item-label">Advance ({q.advancePercentage}%)</span>
+                        <span className="admin-meta-item-value">{formatINR(q.advanceAmount)}</span>
+                      </div>
+                      <div>
+                        <span className="admin-meta-item-label">Remaining Balance</span>
+                        <span className="admin-meta-item-value">{formatINR(q.remainingAmount)}</span>
+                      </div>
+                      <div>
+                        <span className="admin-meta-item-label">Discount</span>
+                        <span className="admin-meta-item-value text-danger">-{formatINR(q.discount, '₹0')}</span>
+                      </div>
+                    </div>
+                    {q.userRevisionNotes && (
+                      <div className="admin-callout admin-callout-warning mt-2 mb-0">
+                        <span><strong>Customer Revision Feedback:</strong> “{q.userRevisionNotes}”</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Action Bar */}
+                <div className="admin-entity-actions">
+                  <div>
+                    {enquiry.visit?.requested && !enquiry.visit?.userInterestConfirmed && !q && (
+                      <small className="text-muted">
+                        Confirm the venue visit and await client&apos;s post-visit interest to unlock quotation.
+                      </small>
+                    )}
+                  </div>
+                  {!['rejected', 'cancelled', 'completed', 'closed'].includes(enquiry.status) && (
                     <button
                       type="button"
-                      className="btn btn-primary fw-bold"
-                      disabled={working === `quote-${enquiry._id}` || q?.quotationStatus === 'accepted' || (!enquiry.isBookingRecord && !enquiry.response?.eventAvailabilities?.length)}
+                      className={`admin-btn ${q?.quotationStatus === 'accepted' ? 'admin-btn-approve' : 'admin-btn-primary'}`}
+                      disabled={
+                        working === `quote-${enquiry._id}` ||
+                        q?.quotationStatus === 'accepted' ||
+                        (Boolean(enquiry.visit?.requested) && !enquiry.visit?.userInterestConfirmed && !q)
+                      }
                       onClick={() => openQuotationModal(enquiry)}
                     >
-                      {q?.quotationStatus === 'accepted' ? 'Quotation Accepted' : q ? '✏️ Revise Quotation' : '📋 Create Formal Quotation'}
+                      <FeatherIcon name={q?.quotationStatus === 'accepted' ? 'check-circle' : q ? 'edit' : 'file-text'} size={14} />
+                      <span>
+                        {q?.quotationStatus === 'accepted'
+                          ? 'Quotation Accepted'
+                          : q
+                          ? 'Revise Quotation'
+                          : 'Respond with Quotation'}
+                      </span>
                     </button>
-                  </div>
+                  )}
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      {/* QUICK RESPOND MODAL */}
-      {respondingEnquiry && (
-        <div className="modal-overlay position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50 d-flex align-items-center justify-content-center" style={{ zIndex: 1050 }}>
-          <div className="card vendor-bookings-modal shadow-lg border-0 rounded-3 p-4" style={{ maxWidth: '720px', width: '95%', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-              <h3 className="h5 fw-bold text-dark mb-0">{editingResponse ? 'Edit Availability Response' : 'Respond to Venue Enquiry'}</h3>
-              <button type="button" className="btn-close" onClick={() => setRespondingInquiry(null)}></button>
-            </div>
-            
-            <p className="text-muted small mb-3">
-              Customer: <strong>{respondingEnquiry.userName || 'Customer'}</strong> · {responseForm.eventAvailabilities.length} event dates.
-            </p>
-
-            <form onSubmit={handleSendResponse}>
-              {responseForm.eventAvailabilities.map((event, index) => (
-                <div className="p-3 bg-light border rounded mb-3" key={event.eventIndex}>
-                  <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                    <strong>{event.eventType} · {dateLabel(event.eventDate)}</strong>
-                    <span className="small text-muted">Event {index + 1} of {responseForm.eventAvailabilities.length}</span>
-                  </div>
-                  <label className="form-label small fw-bold">Availability *</label>
-                  <select className="form-select mb-2" value={event.status} onChange={(e) => handleEventAvailabilityChange(index, 'status', e.target.value)} required>
-                    <option value="available">Available</option>
-                    <option value="not_available">Unavailable</option>
-                    <option value="need_more_details">Need more details</option>
-                  </select>
-                  <label className="form-label small fw-bold">Reason or details</label>
-                  <textarea className="form-control mb-2" rows="2" maxLength="500" value={event.reason} onChange={(e) => handleEventAvailabilityChange(index, 'reason', e.target.value)} />
-                  {event.status === 'not_available' && (
-                    <>
-                      <label className="form-label small fw-bold">Alternative date (optional)</label>
-                      <input type="date" className="form-control" value={event.alternativeDate} onChange={(e) => handleEventAvailabilityChange(index, 'alternativeDate', e.target.value)} />
-                    </>
-                  )}
-                </div>
-              ))}
-
-              <div className="mb-3">
-                <label className="form-label small fw-bold">Estimated Quote Amount (₹)</label>
-                <input
-                  type="number"
-                  className="form-control"
-                  placeholder="e.g. 150000"
-                  value={responseForm.estimatedPrice}
-                  onChange={(e) => setResponseForm((prev) => ({ ...prev, estimatedPrice: e.target.value }))}
-                />
-              </div>
-
-              <div className="mb-3">
-                <label className="form-label small fw-bold">Message to Customer</label>
-                <textarea
-                  className="form-control"
-                  rows="3"
-                  placeholder="Share details on venue rental, hall package, food terms, or advance payment..."
-                  value={responseForm.vendorMessage}
-                  onChange={(e) => setResponseForm((prev) => ({ ...prev, vendorMessage: e.target.value }))}
-                />
-              </div>
-
-              <div className="d-flex justify-content-end gap-2 mt-4 pt-2 border-top">
-                <button type="button" className="btn btn-secondary" onClick={() => setRespondingInquiry(null)}>Cancel</button>
-                <button type="submit" className="btn btn-primary" disabled={working === respondingEnquiry._id}>
-                  {working === respondingEnquiry._id ? 'Saving…' : editingResponse ? 'Save Response' : 'Send Response'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
+      {/* PROPOSE VISIT TIME MODAL */}
       {visitResponseEnquiry && (
-        <div className="modal-overlay position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50 d-flex align-items-center justify-content-center" style={{ zIndex: 1055 }}>
-          <div className="card vendor-bookings-modal shadow-lg border-0 rounded-3 p-4" style={{ maxWidth: '560px', width: '95%' }}>
-            <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-              <div>
-                <h3 className="h5 fw-bold text-dark mb-0">Propose another visit time</h3>
-                <p className="text-muted small mb-0">For {visitResponseEnquiry.userName || 'the customer'} · {visitResponseEnquiry.venueName || visitResponseEnquiry.venue?.venueName}</p>
+        <AdminModal
+          title="Propose Another Visit Time"
+          subtitle={`${visitResponseEnquiry.userName || 'Customer'} · ${visitResponseEnquiry.venueName || visitResponseEnquiry.venue?.venueName || ''}`}
+          onClose={() => setVisitResponseEnquiry(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                className="admin-btn admin-btn-cancel"
+                onClick={() => setVisitResponseEnquiry(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="visit-propose-form"
+                className="admin-btn admin-btn-primary"
+                disabled={working === `visit-${visitResponseEnquiry._id}`}
+              >
+                <FeatherIcon name="clock" size={14} />
+                <span>{working === `visit-${visitResponseEnquiry._id}` ? 'Sending…' : 'Send Proposed Time'}</span>
+              </button>
+            </>
+          }
+        >
+          <form id="visit-propose-form" onSubmit={handleVisitResponse}>
+            <div className="row g-3">
+              <div className="col-12 col-md-6">
+                <label className="form-label small fw-semibold" htmlFor={`proposed-date-${visitResponseEnquiry._id}`}>
+                  Proposed Date
+                </label>
+                <input
+                  id={`proposed-date-${visitResponseEnquiry._id}`}
+                  type="date"
+                  className="form-control form-control-sm"
+                  min={dateInputValue(new Date())}
+                  required
+                  value={visitResponseForm.proposedDate}
+                  onChange={(event) => setVisitResponseForm((previous) => ({ ...previous, proposedDate: event.target.value }))}
+                />
               </div>
-              <button type="button" className="btn-close" onClick={() => setVisitResponseEnquiry(null)} aria-label="Close"></button>
+              <div className="col-12 col-md-6">
+                <label className="form-label small fw-semibold" htmlFor={`proposed-time-${visitResponseEnquiry._id}`}>
+                  Proposed Time
+                </label>
+                <input
+                  id={`proposed-time-${visitResponseEnquiry._id}`}
+                  type="time"
+                  className="form-control form-control-sm"
+                  required
+                  value={visitResponseForm.proposedTime}
+                  onChange={(event) => setVisitResponseForm((previous) => ({ ...previous, proposedTime: event.target.value }))}
+                />
+              </div>
+              <div className="col-12">
+                <label className="form-label small fw-semibold" htmlFor={`proposed-message-${visitResponseEnquiry._id}`}>
+                  Message to Customer (optional)
+                </label>
+                <textarea
+                  id={`proposed-message-${visitResponseEnquiry._id}`}
+                  className="form-control form-control-sm"
+                  rows="3"
+                  maxLength="2000"
+                  value={visitResponseForm.vendorMessage}
+                  onChange={(event) => setVisitResponseForm((previous) => ({ ...previous, vendorMessage: event.target.value }))}
+                />
+              </div>
             </div>
-            <form onSubmit={handleVisitResponse}>
-              <div className="row g-3">
-                <div className="col-12 col-md-6">
-                  <label className="form-label small fw-bold" htmlFor={`proposed-date-${visitResponseEnquiry._id}`}>Proposed date</label>
-                  <input id={`proposed-date-${visitResponseEnquiry._id}`} type="date" className="form-control" min={dateInputValue(new Date())} required value={visitResponseForm.proposedDate} onChange={(event) => setVisitResponseForm((previous) => ({ ...previous, proposedDate: event.target.value }))} />
-                </div>
-                <div className="col-12 col-md-6">
-                  <label className="form-label small fw-bold" htmlFor={`proposed-time-${visitResponseEnquiry._id}`}>Proposed time</label>
-                  <input id={`proposed-time-${visitResponseEnquiry._id}`} type="time" className="form-control" required value={visitResponseForm.proposedTime} onChange={(event) => setVisitResponseForm((previous) => ({ ...previous, proposedTime: event.target.value }))} />
-                </div>
-                <div className="col-12">
-                  <label className="form-label small fw-bold" htmlFor={`proposed-message-${visitResponseEnquiry._id}`}>Message to customer (optional)</label>
-                  <textarea id={`proposed-message-${visitResponseEnquiry._id}`} className="form-control" rows="3" maxLength="2000" value={visitResponseForm.vendorMessage} onChange={(event) => setVisitResponseForm((previous) => ({ ...previous, vendorMessage: event.target.value }))} />
-                </div>
-              </div>
-              <div className="d-flex justify-content-end gap-2 mt-4 pt-2 border-top">
-                <button type="button" className="btn btn-secondary" onClick={() => setVisitResponseEnquiry(null)}>Cancel</button>
-                <button type="submit" className="btn btn-primary" disabled={working === `visit-${visitResponseEnquiry._id}`}>
-                  {working === `visit-${visitResponseEnquiry._id}` ? 'Sending…' : 'Send Proposed Time'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </AdminModal>
       )}
 
-      {/* MODULE 3: VENDOR SIDE - QUOTATION & SMART PRICING MODAL */}
+      {/* UNIFIED RESPOND WITH QUOTATION MODAL */}
       {quotingEnquiry && (() => {
         const smart = calculateSmartPricing();
         return (
-          <div className="modal-overlay position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-75 d-flex align-items-center justify-content-center overflow-auto py-4" style={{ zIndex: 1060 }}>
-            <div className="card vendor-bookings-modal shadow-lg border-0 rounded-4 p-4 my-auto" style={{ maxWidth: '820px', width: '95%' }}>
-              <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-                <div>
-                  <span className="badge bg-primary-subtle text-primary border border-primary px-2 py-1 mb-1">
-                    MODULE 3: QUOTATION & SMART PRICING
+          <AdminModal
+            title={quotingEnquiry.quotation ? 'Revise Venue Quotation' : 'Confirm Availability & Send Quotation'}
+            subtitle={`Enquiry by ${quotingEnquiry.userName} (${quotingEnquiry.userEmail})`}
+            size="xl"
+            onClose={() => {
+              if (working !== `quote-${quotingEnquiry._id}`) setQuotingEnquiry(null);
+            }}
+            footer={
+              <>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-cancel"
+                  onClick={() => setQuotingEnquiry(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  form="venue-quotation-form"
+                  className={`admin-btn ${availabilityMode === 'not_available' ? 'admin-btn-reject' : 'admin-btn-approve'}`}
+                  disabled={working === `quote-${quotingEnquiry._id}`}
+                >
+                  <FeatherIcon name={availabilityMode === 'not_available' ? 'x-circle' : 'check-circle'} size={15} />
+                  <span>
+                    {working === `quote-${quotingEnquiry._id}`
+                      ? 'Submitting…'
+                      : availabilityMode === 'not_available'
+                      ? 'Send Unavailability Response'
+                      : quotingEnquiry.quotation
+                      ? 'Send Revised Quotation'
+                      : 'Confirm Availability & Send Quotation'}
                   </span>
-                  <h3 className="h5 fw-bold text-dark mb-0">Custom Price Quotation Builder</h3>
-                  <small className="text-muted">Inquiry by: <strong>{quotingEnquiry.userName}</strong> ({quotingEnquiry.userEmail})</small>
+                </button>
+              </>
+            }
+          >
+            <form id="venue-quotation-form" onSubmit={handleSendQuotationSubmit}>
+              {/* Availability & Interest Confirmation */}
+              <div className="admin-section-box">
+                <div className="admin-section-box-title">
+                  <FeatherIcon name="check-circle" size={14} />
+                  1. Date &amp; Venue Availability Confirmation
                 </div>
-                <button type="button" className="btn-close" onClick={() => setQuotingEnquiry(null)}></button>
-              </div>
+                <div className="d-flex flex-wrap gap-3 mb-2 small">
+                  <label className="form-check-label d-inline-flex align-items-center gap-2 fw-semibold">
+                    <input
+                      type="radio"
+                      className="form-check-input"
+                      name="availabilityMode"
+                      checked={availabilityMode === 'available'}
+                      onChange={() => setAvailabilityMode('available')}
+                    />
+                    Available &amp; Interested (Send Quotation)
+                  </label>
+                  {!quotingEnquiry.quotation && (
+                    <label className="form-check-label d-inline-flex align-items-center gap-2 text-danger fw-semibold">
+                      <input
+                        type="radio"
+                        className="form-check-input"
+                        name="availabilityMode"
+                        checked={availabilityMode === 'not_available'}
+                        onChange={() => setAvailabilityMode('not_available')}
+                      />
+                      Dates Unavailable (Decline)
+                    </label>
+                  )}
+                </div>
 
-              <form onSubmit={handleSendQuotationSubmit}>
-                {/* SECTION 1: QUOTATION METADATA */}
-                <div className="p-3 bg-light rounded-3 border mb-3">
-                  <div className="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
-                    <span className="badge bg-secondary">Section 1</span>
-                    <h4 className="h6 fw-bold mb-0 text-dark">Quotation Metadata</h4>
-                  </div>
-                  <div className="row g-2">
-                    <div className="col-12 col-md-4">
-                      <label className="form-label small fw-semibold">Quotation ID / Number</label>
+                {availabilityMode === 'available' ? (
+                  <label className="form-check-label d-flex align-items-start gap-2 small p-2 bg-white rounded border">
+                    <input
+                      type="checkbox"
+                      className="form-check-input mt-1"
+                      checked={availabilityConfirmed}
+                      onChange={(e) => setAvailabilityConfirmed(e.target.checked)}
+                      required
+                    />
+                    <span>
+                      I confirm that <strong>{quotingEnquiry.venueName || quotingEnquiry.venue?.venueName}</strong> is available on the requested ceremony date(s).
+                    </span>
+                  </label>
+                ) : (
+                  <div className="row g-2 mt-1">
+                    <div className="col-12 col-md-7">
+                      <label className="form-label small fw-semibold">Reason for Unavailability *</label>
                       <input
                         type="text"
-                        className="form-control form-control-sm bg-white"
-                        value={quoteForm.quotationNumber}
-                        readOnly
+                        className="form-control form-control-sm"
+                        placeholder="e.g. Already booked for a private event"
+                        value={unavailableReason}
+                        onChange={(e) => setUnavailableReason(e.target.value)}
+                        required
                       />
                     </div>
-                    <div className="col-12 col-md-4">
-                      <label className="form-label small fw-semibold">Quotation Date</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm bg-white"
-                        value={quoteForm.quotationDate}
-                        readOnly
-                      />
-                    </div>
-                    <div className="col-12 col-md-4">
-                      <label className="form-label small fw-semibold">Valid Until (Expiry Date) *</label>
+                    <div className="col-12 col-md-5">
+                      <label className="form-label small fw-semibold">Alternative Date (Optional)</label>
                       <input
                         type="date"
                         className="form-control form-control-sm"
                         min={dateInputValue(new Date())}
-                        value={quoteForm.validUntil}
-                        onChange={(e) => setQuoteForm((prev) => ({ ...prev, validUntil: e.target.value }))}
-                        required
+                        value={alternativeDate}
+                        onChange={(e) => setAlternativeDate(e.target.value)}
                       />
                     </div>
                   </div>
-                </div>
+                )}
+              </div>
 
-                {/* SECTION 2: PRICING BREAKDOWN */}
-                <div className="p-3 bg-light rounded-3 border mb-3">
-                  <div className="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
-                    <span className="badge bg-secondary">Section 2</span>
-                    <h4 className="h6 fw-bold mb-0 text-dark">Pricing Breakdown</h4>
+              {availabilityMode === 'available' && (
+                <>
+                  {/* Quotation Metadata */}
+                  <div className="admin-section-box">
+                    <div className="admin-section-box-title">
+                      <FeatherIcon name="file-text" size={14} />
+                      2. Quotation Metadata
+                    </div>
+                    <div className="row g-2">
+                      <div className="col-12 col-md-4">
+                        <label className="form-label small fw-semibold">Quotation Number</label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm bg-white"
+                          value={quoteForm.quotationNumber}
+                          readOnly
+                        />
+                      </div>
+                      <div className="col-12 col-md-4">
+                        <label className="form-label small fw-semibold">Quotation Date</label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm bg-white"
+                          value={quoteForm.quotationDate}
+                          readOnly
+                        />
+                      </div>
+                      <div className="col-12 col-md-4">
+                        <label className="form-label small fw-semibold">Valid Until *</label>
+                        <input
+                          type="date"
+                          className="form-control form-control-sm"
+                          min={dateInputValue(new Date())}
+                          value={quoteForm.validUntil}
+                          onChange={(e) => setQuoteForm((prev) => ({ ...prev, validUntil: e.target.value }))}
+                          required
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Selected Event Date(s) Auto-filled */}
-                  <div className="mb-3">
-                    <label className="form-label small fw-semibold text-secondary mb-1">
-                      Selected Event Date(s) (Auto-filled from user inquiry):
-                    </label>
-                    <div className="d-flex flex-wrap gap-2">
+                  {/* Pricing Breakdown */}
+                  <div className="admin-section-box">
+                    <div className="admin-section-box-title">
+                      <FeatherIcon name="credit-card" size={14} />
+                      3. Event Functions &amp; Pricing Breakdown
+                    </div>
+
+                    <div className="d-flex flex-wrap gap-2 mb-3">
                       {quoteForm.eventsBreakdown.map((item, idx) => (
-                        <div key={idx} className="p-2 bg-white rounded border small d-flex flex-column" style={{ minWidth: '180px' }}>
-                          <strong className="text-primary">{item.dayNumber ? `Day ${item.dayNumber}: ` : ''}{item.eventType}</strong>
-                          <span className="text-muted">📅 {dateLabel(item.eventDate)} ({item.timeSlot || 'Full Day'})</span>
-                          <span className="text-muted">👥 {item.guestCount} guests</span>
+                        <div key={idx} className="p-2 bg-white rounded border small d-flex flex-column gap-1" style={{ minWidth: '210px', flex: '1 1 210px' }}>
+                          <strong className="text-dark">{item.dayNumber ? `Day ${item.dayNumber}: ` : ''}{item.eventType}</strong>
+                          <span className="text-muted">
+                            {formatDate(item.eventDate, { utc: true })} · {item.timeSlot || 'Full Day'} · {item.guestCount} guests
+                          </span>
+                          <div className="mt-1">
+                            <label className="form-label mb-0 text-muted" style={{ fontSize: '0.72rem' }}>Function Charge (INR)</label>
+                            <input
+                              type="number"
+                              className="form-control form-control-sm"
+                              min="0"
+                              value={item.charge}
+                              onChange={(e) => handleBreakdownChange(idx, 'charge', Number(e.target.value))}
+                            />
+                          </div>
                         </div>
                       ))}
                     </div>
-                  </div>
 
-                  <div className="row g-3">
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small fw-semibold">Base Venue Rental (Price INR) *</label>
-                      <input
-                        type="number"
-                        className="form-control form-control-sm"
-                        min="0"
-                        value={quoteForm.baseVenuePrice}
-                        onChange={(e) => setQuoteForm((prev) => ({ ...prev, baseVenuePrice: Number(e.target.value) }))}
-                        required
-                      />
-                      <small className="text-muted extra-small">Auto-filled from Venue Master</small>
-                    </div>
-
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small fw-semibold">Additional Customization Charges (INR)</label>
-                      <input
-                        type="number"
-                        className="form-control form-control-sm"
-                        min="0"
-                        placeholder="e.g. Extra lighting, generator setup"
-                        value={quoteForm.additionalCustomizationCharges}
-                        onChange={(e) => setQuoteForm((prev) => ({ ...prev, additionalCustomizationCharges: Number(e.target.value) }))}
-                      />
-                    </div>
-
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small fw-semibold">GST / Taxes (%)</label>
-                      <select
-                        className="form-select form-select-sm"
-                        value={quoteForm.gstPercentage}
-                        onChange={(e) => setQuoteForm((prev) => ({ ...prev, gstPercentage: Number(e.target.value) }))}
-                      >
-                        <option value="0">0% (Exempt)</option>
-                        <option value="5">5% GST</option>
-                        <option value="12">12% GST</option>
-                        <option value="18">18% GST (Standard)</option>
-                        <option value="28">28% GST (Luxury)</option>
-                      </select>
-                      <small className="text-muted extra-small">Calculated GST: {formatPrice(smart.gstAmount)}</small>
-                    </div>
-
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small fw-semibold text-primary">Grand Total Amount (INR)</label>
-                      <div className="form-control form-control-sm bg-white fw-bold text-primary">
-                        {formatPrice(smart.grandTotal)}
-                      </div>
-                      <small className="text-muted extra-small">Auto-calculated sum (Base + Customization + GST)</small>
-                    </div>
-                  </div>
-                </div>
-
-                {/* SECTION 3: ADVANCE PAYMENT & SECURITY DEPOSIT LOGIC (AUTOMATED RULE) */}
-                <div className="p-3 bg-light rounded-3 border mb-3">
-                  <div className="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
-                    <span className="badge bg-secondary">Section 3</span>
-                    <h4 className="h6 fw-bold mb-0 text-dark">Advance Payment & Security Deposit Logic (Automated Rule)</h4>
-                  </div>
-
-                  <div className="row g-3">
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small fw-semibold">Advance Booking Amount (%)</label>
-                      <div className="input-group input-group-sm">
+                    <div className="row g-3">
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">Base Venue Rental (INR) *</label>
                         <input
                           type="number"
-                          className="form-control"
+                          className="form-control form-control-sm"
                           min="0"
-                          max="100"
-                          value={quoteForm.advancePercentage}
-                          onChange={(e) => setQuoteForm((prev) => ({ ...prev, advancePercentage: Number(e.target.value) }))}
+                          value={quoteForm.baseVenuePrice}
+                          onChange={(e) => setQuoteForm((prev) => ({ ...prev, baseVenuePrice: Number(e.target.value) }))}
+                          required
                         />
-                        <span className="input-group-text">%</span>
                       </div>
-                      <small className="text-muted extra-small">
-                        Advance Amount: <strong>{formatPrice(smart.advanceAmount)}</strong>
-                      </small>
-                    </div>
-
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small fw-semibold">Security / Damage Deposit (Automated Rule)</label>
-                      <div className="form-control form-control-sm bg-white fw-bold text-danger">
-                        {formatPrice(smart.securityDeposit)}
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">Additional Customization Charges (INR)</label>
+                        <input
+                          type="number"
+                          className="form-control form-control-sm"
+                          min="0"
+                          value={quoteForm.additionalCustomizationCharges}
+                          onChange={(e) => setQuoteForm((prev) => ({ ...prev, additionalCustomizationCharges: Number(e.target.value) }))}
+                        />
                       </div>
-                      <div className="alert alert-info py-1 px-2 mt-1 mb-0 extra-small" style={{ fontSize: '0.75rem' }}>
-                        💡 <strong>Automated Rule:</strong> Base Venue Price ({formatPrice(quoteForm.baseVenuePrice)}) + ₹1,00,000 extra security surplus = <strong>{formatPrice(smart.securityDeposit)}</strong>
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">GST / Taxes (%)</label>
+                        <select
+                          className="form-select form-select-sm"
+                          value={quoteForm.gstPercentage}
+                          onChange={(e) => setQuoteForm((prev) => ({ ...prev, gstPercentage: Number(e.target.value) }))}
+                        >
+                          <option value="0">0% (Exempt)</option>
+                          <option value="5">5% GST</option>
+                          <option value="12">12% GST</option>
+                          <option value="18">18% GST (Standard)</option>
+                          <option value="28">28% GST (Luxury)</option>
+                        </select>
+                        <small className="text-muted">Calculated GST: {formatINR(smart.gstAmount)}</small>
                       </div>
-                    </div>
-
-                    <div className="col-12">
-                      <div className="p-3 rounded-3 border border-success bg-success-subtle d-flex justify-content-between align-items-center flex-wrap gap-2">
-                        <div>
-                          <strong className="text-success-emphasis d-block">Total Payable at Booking Time (Auto-calculated):</strong>
-                          <small className="text-success-emphasis">Advance Payment ({formatPrice(smart.advanceAmount)}) + Security Deposit ({formatPrice(smart.securityDeposit)})</small>
-                        </div>
-                        <div className="fs-4 fw-bold text-success">
-                          {formatPrice(smart.totalPayableAtBooking)}
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">Grand Total Amount</label>
+                        <div className="form-control form-control-sm bg-white fw-bold" style={{ color: '#493449' }}>
+                          {formatINR(smart.grandTotal)}
                         </div>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                {/* SECTION 4: DISCOUNTS & TERMS */}
-                <div className="p-3 bg-light rounded-3 border mb-3">
-                  <div className="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
-                    <span className="badge bg-secondary">Section 4</span>
-                    <h4 className="h6 fw-bold mb-0 text-dark">Discounts & Terms</h4>
-                  </div>
-
-                  <div className="row g-3 mb-3">
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small fw-semibold">Special Discount Applied (%)</label>
-                      <div className="input-group input-group-sm">
-                        <input
-                          type="number"
-                          className="form-control"
-                          min="0"
-                          max="100"
-                          value={quoteForm.discountPercentage}
-                          onChange={(e) => setQuoteForm((prev) => ({ ...prev, discountPercentage: Number(e.target.value) }))}
-                        />
-                        <span className="input-group-text">%</span>
-                      </div>
-                      <small className="text-muted extra-small">
-                        Discount Amount: <span className="text-danger">-{formatPrice(smart.discountAmount)}</span>
-                      </small>
+                  {/* Advance & Security Deposit */}
+                  <div className="admin-section-box">
+                    <div className="admin-section-box-title">
+                      <FeatherIcon name="shield" size={14} />
+                      4. Advance Payment &amp; Security Deposit
                     </div>
-
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small fw-semibold">Final Payable Amount After Discount</label>
-                      <div className="form-control form-control-sm bg-white fw-bold text-success">
-                        {formatPrice(smart.finalPayable)}
+                    <div className="row g-3">
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">Advance Booking Amount (%)</label>
+                        <div className="input-group input-group-sm">
+                          <input
+                            type="number"
+                            className="form-control"
+                            min="0"
+                            max="100"
+                            value={quoteForm.advancePercentage}
+                            onChange={(e) => setQuoteForm((prev) => ({ ...prev, advancePercentage: Number(e.target.value) }))}
+                          />
+                          <span className="input-group-text">%</span>
+                        </div>
+                        <small className="text-muted">Advance Amount: <strong>{formatINR(smart.advanceAmount)}</strong></small>
                       </div>
-                      <small className="text-muted extra-small">
-                        Grand Total minus seasonal / early-bird discount
-                      </small>
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">Security Deposit (Base + ₹1,00,000)</label>
+                        <div className="form-control form-control-sm bg-white fw-bold text-danger">
+                          {formatINR(smart.securityDeposit)}
+                        </div>
+                      </div>
+                      <div className="col-12">
+                        <div className="admin-callout admin-callout-success mb-0">
+                          <div>
+                            <strong>Total Payable at Booking Time:</strong>{' '}
+                            <span>Advance ({formatINR(smart.advanceAmount)}) + Security Deposit ({formatINR(smart.securityDeposit)})</span>
+                          </div>
+                          <strong className="fs-6">{formatINR(smart.totalPayableAtBooking)}</strong>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Payment & Cancellation Terms</label>
-                    <textarea
-                      className="form-control form-control-sm"
-                      rows="3"
-                      value={quoteForm.paymentTerms}
-                      onChange={(e) => setQuoteForm((prev) => ({ ...prev, paymentTerms: e.target.value }))}
-                      placeholder="Pre-filled with refund rules and payment milestones..."
-                    />
+                  {/* Discounts & Terms */}
+                  <div className="admin-section-box mb-0">
+                    <div className="admin-section-box-title">
+                      <FeatherIcon name="tag" size={14} />
+                      5. Discounts &amp; Terms
+                    </div>
+                    <div className="row g-3 mb-2">
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">Special Discount (%)</label>
+                        <div className="input-group input-group-sm">
+                          <input
+                            type="number"
+                            className="form-control"
+                            min="0"
+                            max="100"
+                            value={quoteForm.discountPercentage}
+                            onChange={(e) => setQuoteForm((prev) => ({ ...prev, discountPercentage: Number(e.target.value) }))}
+                          />
+                          <span className="input-group-text">%</span>
+                        </div>
+                        <small className="text-muted">Discount: <span className="text-danger">-{formatINR(smart.discountAmount)}</span></small>
+                      </div>
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">Final Payable After Discount</label>
+                        <div className="form-control form-control-sm bg-white fw-bold text-success">
+                          {formatINR(smart.finalPayable)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mb-2">
+                      <label className="form-label small fw-semibold">Payment Terms</label>
+                      <textarea
+                        className="form-control form-control-sm"
+                        rows="2"
+                        value={quoteForm.paymentTerms}
+                        onChange={(e) => setQuoteForm((prev) => ({ ...prev, paymentTerms: e.target.value }))}
+                      />
+                    </div>
+                    <div className="mb-2">
+                      <label className="form-label small fw-semibold">Cancellation Policy &amp; Rules</label>
+                      <textarea
+                        className="form-control form-control-sm"
+                        rows="2"
+                        value={quoteForm.cancellationTerms}
+                        onChange={(e) => setQuoteForm((prev) => ({ ...prev, cancellationTerms: e.target.value }))}
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label small fw-semibold">Vendor Message / Notes (Optional)</label>
+                      <textarea
+                        className="form-control form-control-sm"
+                        rows="2"
+                        value={quoteForm.vendorNotes}
+                        onChange={(e) => setQuoteForm((prev) => ({ ...prev, vendorNotes: e.target.value }))}
+                      />
+                    </div>
                   </div>
-
-                  <div>
-                    <label className="form-label small fw-semibold">Cancellation Policy & Rules</label>
-                    <textarea
-                      className="form-control form-control-sm"
-                      rows="2"
-                      value={quoteForm.cancellationTerms}
-                      onChange={(e) => setQuoteForm((prev) => ({ ...prev, cancellationTerms: e.target.value }))}
-                      placeholder="Pre-filled cancellation and refund rules..."
-                    />
-                  </div>
-                </div>
-
-                <div className="d-flex justify-content-end gap-2 pt-2 border-top">
-                  <button type="button" className="btn btn-secondary" onClick={() => setQuotingEnquiry(null)}>Cancel</button>
-                  <button type="submit" className="btn btn-success fw-bold" disabled={working === `quote-${quotingEnquiry._id}`}>
-                    {working === `quote-${quotingEnquiry._id}` ? 'Sending Quotation…' : '✉️ Send Formal Smart Quotation'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
+                </>
+              )}
+            </form>
+          </AdminModal>
         );
       })()}
+
+      <InquiryChatDrawer
+        isOpen={Boolean(chatTarget)}
+        onClose={() => setChatTarget(null)}
+        serviceType={chatTarget?.serviceType || 'venue'}
+        inquiryId={chatTarget?.inquiryId}
+        counterpartName={chatTarget?.counterpartName}
+        viewerRole="vendor"
+        onMessagesRead={(type, id) =>
+          setUnreadCounts((prev) => ({ ...prev, [`${type}:${id}`]: 0 }))
+        }
+      />
     </main>
   );
 }

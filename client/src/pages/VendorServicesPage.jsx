@@ -1,15 +1,31 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import VenueFields from '../components/VenueFields';
 import CateringFields from '../components/CateringFields';
 import DecoratorFields from '../components/DecoratorFields';
 import VenueImage from '../components/VenueImage';
+import CateringImage from '../components/CateringImage';
+import FeatherIcon from '../components/adminkit/FeatherIcon';
+import AdminStatusBadge from '../components/admin/AdminStatusBadge';
+import {
+  AdminEmptyState,
+  AdminFeedbackBanner,
+  AdminLoadingState,
+  AdminModal,
+} from '../components/admin/AdminPageStates';
+import {
+  formatDate,
+  formatINR,
+  formatList,
+  formatText,
+} from '../components/admin/adminFormatters';
 import {
   createVenue,
   deleteVenue,
   getVendorVenue,
   getVendorVenues,
   setVenueActive,
+  updateBlockedDates,
   updateVenue,
 } from '../services/venueService';
 import {
@@ -85,6 +101,89 @@ const emptyVenueForm = {
   amenities: { changingRooms: 2, generatorBackup: true, valetParking: 1, acRooms: 1, wheelchairAccessible: true },
 };
 
+const demoVenueForm = {
+  venueName: 'Royal Palace Lawns & Banquet',
+  venueType: 'Banquet Hall',
+  tagline: 'A luxurious destination for unforgettable royal weddings.',
+  establishmentYear: '2015',
+  description:
+    'A premium wedding venue offering an elegant indoor AC banquet hall, beautiful outdoor lawn, spacious dining facilities and comfortable guest accommodation. (Demo showcase listing)',
+  contactPhone: '+91 9876543210',
+  whatsappNumber: '+91 9876543210',
+  primaryContactName: 'Rajesh Patel',
+  contactEmail: 'royalpalace.demo@example.com',
+  address: 'Plot 42, Dumas Road, Near Piplod Junction',
+  city: 'Surat',
+  state: 'Gujarat',
+  area: 'Piplod',
+  landmark: 'Near Piplod Junction',
+  location: 'Piplod, Surat, Gujarat',
+  pincode: '395007',
+  googleMapsLink: '',
+  minimumGuests: '100',
+  maximumGuests: '2000',
+  floatingCapacity: '2000',
+  diningSeatingCapacity: '600',
+  seatingCapacity: '600',
+  availableSpaces: ['Indoor AC Hall', 'Outdoor Lawn'],
+  parking: { carCapacity: 150, bikeCapacity: 200, valetService: 'Available' },
+  parkingCapacity: '150',
+  numberOfRooms: '5',
+  complimentaryRooms: { bridalAcRooms: 2, guestRooms: 5 },
+  startingPrice: '300000',
+  baseRentalAmount: '300000',
+  priceType: 'Per Day / Per Event',
+  gstApplicable: { applicable: true, percentage: 18 },
+  advancePaymentPercentage: '30%',
+  additionalChargeName: 'Extra Decoration Setup',
+  additionalChargeAmount: '15000',
+  baseRentalFee: '300000',
+  cateringPolicy: 'In-House Only',
+  decorationPolicy: 'Panel Decorators Only',
+  djPolicy: { policy: 'Permitted up to specific time', timingLimit: '10:00 PM' },
+  alcoholPolicy: '',
+  eventTypes: ['Wedding', 'Reception', 'Engagement', 'Sangeet', 'Mehendi'],
+  facilities: [
+    'AC',
+    'Parking',
+    'Rooms',
+    'Catering',
+    'Decoration Allowed',
+    'DJ Allowed',
+    'Bridal Room',
+    'Power Backup',
+    'Valet Parking',
+    'Changing Room',
+    'Indoor Space',
+    'Outdoor Space',
+  ],
+  generalAmenities: {
+    powerBackup247: true,
+    centralAc: true,
+    changingRoomsWithLockers: true,
+    wheelchairAccessible: true,
+    securityCctv: true,
+  },
+  coverImage: '/uploads/demo/venues/venue-1-cover.jpg',
+  gallery: [
+    '/uploads/demo/venues/venue-6-cover.jpg',
+    '/uploads/demo/venues/venue-gallery-entrance.jpg',
+    '/uploads/demo/venues/venue-8-cover.jpg',
+    '/uploads/demo/decorators/decorator-gallery-tables.jpg',
+  ],
+  venueVideo: '',
+  legalProof: '',
+  cancellationPolicy:
+    '100% refund if cancelled 60 or more days before event; 50% refund between 30 and 60 days; non-refundable within 30 days of the event date.',
+  advancePayment: '90000',
+  eventDuration: '8',
+  termsAndConditions:
+    'Decoration and catering setup permitted from 6:00 AM on the event day. DJ permitted up to 10:00 PM per local guidelines. (Demo Listing)',
+  blockedDates: [],
+  spaces: [],
+  amenities: { changingRooms: 2, generatorBackup: true, valetParking: 150, acRooms: 5, wheelchairAccessible: true },
+};
+
 const emptyCateringForm = {
   companyName: '',
   contactPerson: '',
@@ -138,6 +237,97 @@ const emptyCateringForm = {
   awards: '',
 };
 
+const demoCateringForm = {
+  companyName: 'Royal Feast Wedding Caterers',
+  contactPerson: 'Amit Shah',
+  contactPhone: '+91 9876543211',
+  contactEmail: 'royalfeast.demo@example.com',
+  city: 'Surat',
+  area: 'Adajan',
+  address: '104, Royal Culinary Hub, Adajan Main Road, Surat, Gujarat – 395009',
+  kitchenAddress: '104, Royal Culinary Hub, Adajan Main Road, Surat, Gujarat – 395009',
+  description:
+    'Professional wedding catering service offering Gujarati, Punjabi and multi-cuisine vegetarian food with experienced chefs and trained service staff. (Demo showcase listing)',
+  minCapacity: '100',
+  maxCapacity: '2000',
+  capacityPerDay: '4000',
+  destinationCatering: true,
+  dietaryType: 'Veg',
+  pricePerPlate: '850',
+  extraTravelCharge: '5000',
+  customQuoteAvailable: true,
+  termsAndConditions:
+    'Filtered mineral water, hygienic stainless steel cookware, and continuous buffet replenishment included. (Demo Listing)',
+  cancellationPolicy:
+    '50% refund if cancelled 15 or more days before the event; non-refundable within 7 days.',
+  advancePayment: '30% on confirmation.',
+  cutleryPolicy: 'Premium crockery and stainless-steel cutlery included.',
+  staffGuidelines: 'Uniformed staff, gloves, chef caps and hygiene protocols.',
+  serviceConditions: 'Setup 3 hours before guest arrival and post-event cleanup included.',
+  policiesChecklist: {
+    advancePaymentTerms: true,
+    cancellationPolicyAgreed: true,
+    cutleryTermsAgreed: true,
+    staffGuidelinesAgreed: true,
+    serviceConditionsAgreed: true,
+  },
+  cateringTypes: ['Wedding Catering', 'Buffet Catering', 'Full Service Catering'],
+  cuisines: ['Gujarati', 'Punjabi', 'South Indian', 'Chinese', 'Rajasthani'],
+  foodPreferences: ['Vegetarian', 'Jain'],
+  mealTypes: ['Breakfast', 'Lunch', 'Dinner', 'Snacks'],
+  eventTypes: ['Wedding', 'Reception', 'Engagement', 'Sangeet', 'Mehendi'],
+  liveCounters: ['Chaat Counter', 'Dosa Counter', 'Pasta Counter', 'Jalebi Counter', 'Mocktail Bar'],
+  serviceInclusions: [
+    'Serving Staff',
+    'Crockery',
+    'Cutlery',
+    'Buffet Setup',
+    'Food Counter Setup',
+    'Kitchen Setup',
+    'Cleaning & Waste Disposal',
+  ],
+  additionalServices: ['Ice Cream Counter', 'Traditional Thali Service'],
+  staffingOptions: ['Uniformed Servers', 'Catering Boys', 'Food Warmers', 'Waste Management & Cleaning'],
+  packages: [
+    {
+      packageName: 'Royal Gujarati Wedding Package',
+      description:
+        'Welcome Drinks, Starters, Gujarati Main Course, Punjabi Dishes, Rice, Rotis, Sweets and Desserts.',
+      pricePerPlate: 850,
+      includedItems: [
+        'Welcome Drinks',
+        'Starters',
+        'Gujarati Main Course',
+        'Punjabi Dishes',
+        'Rice',
+        'Rotis',
+        'Sweets and Desserts',
+      ],
+    },
+  ],
+  menuItems: [
+    { name: 'Royal Gujarati Wedding Thali', category: 'Main Course', description: 'Undhiyu, Khaman, Patra, Dal-Kadhi, Phulka & Puran Poli', isVeg: true, isJain: true, price: 850 },
+    { name: 'Punjabi Paneer Lababdar & Dal Makhani', category: 'Main Course', description: 'Rich tomato-cashew cottage cheese & overnight slow-cooked dal', isVeg: true, isJain: true, price: 320 },
+    { name: 'Wedding Starters & Chaat', category: 'Starters', description: 'Hara Bhara Kabab, Paneer Tikka & Live Chaat Counters', isVeg: true, isJain: true, price: 220 },
+    { name: 'Sweets, Hot Jalebi & Ice Cream', category: 'Desserts', description: 'Kesar Basundi, Gulab Jamun & Dessert Bar', isVeg: true, isJain: true, price: 180 },
+    { name: 'Welcome Drinks & Masala Chaas', category: 'Beverages', description: 'Rose mocktails and spiced buttermilk', isVeg: true, isJain: true, price: 110 },
+  ],
+  coverImage: '/uploads/demo/catering/catering-1-cover.jpg',
+  gallery: [
+    '/uploads/demo/catering/catering-2-cover.jpg',
+    '/uploads/demo/catering/catering-5-cover.jpg',
+    '/uploads/demo/catering/catering-7-cover.jpg',
+    '/uploads/demo/catering/catering-8-cover.jpg',
+  ],
+  menuPdf: '',
+  pdfMenus: [],
+  operationalLocations: 'Surat, Adajan, Vesu, Navsari, Bharuch',
+  yearsOfExperience: '10',
+  fssaiLicense: 'DEMO-FSSAI-SAMPLE-001',
+  fssaiValidityDate: '2028-12-31',
+  awards: 'Demo Recognition – Best Wedding Catering Concept',
+};
+
 const emptyDecoratorForm = {
   businessName: '',
   description: '',
@@ -167,15 +357,94 @@ const emptyDecoratorForm = {
   cancellationPolicy: '',
   advancePayment: '',
   termsAndConditions: '',
+  serviceAreasText: '',
+  pdfBrochures: [],
 };
 
-const formatPrice = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
+const demoDecoratorForm = {
+  businessName: 'Dream Wedding Decorations',
+  description:
+    'Professional wedding decoration team specializing in elegant mandap designs, floral arrangements, stage decoration, entrance arches and lighting. (Demo showcase listing)',
+  contactNumber: '+91 9876543212',
+  email: 'dreamdecor.demo@example.com',
+  city: 'Surat',
+  area: 'Vesu',
+  yearsOfExperience: '8',
+  decorationServices: [
+    'Mandap',
+    'Stage',
+    'Floral Design',
+    'Entrance Gate',
+    'Lighting',
+    'Table Centerpieces',
+    'Backdrop',
+  ],
+  decorationStyles: ['Royal / Vintage', 'Traditional', 'Modern', 'Floral', 'Minimalist'],
+  decorRequirements: {
+    mandapAvailable: true,
+    stageAvailable: true,
+    floralDecoration: true,
+    lighting: true,
+    entrance: true,
+    tablesChairs: true,
+    ceilingDecoration: true,
+    backdrop: true,
+    welcomeArea: true,
+  },
+  eventTypes: ['Wedding', 'Reception', 'Engagement', 'Sangeet', 'Haldi'],
+  venueTypes: ['Banquet Hall', 'Party Plot', 'Resort', 'Heritage Venue'],
+  startingPrice: '75000',
+  pricingType: 'Custom Quote',
+  minBudget: '75000',
+  maxBudget: '500000',
+  customQuoteAvailable: true,
+  packages: [
+    {
+      packageName: 'Royal Wedding Decoration Package',
+      price: 150000,
+      description: 'Mandap Setup, Stage Backdrop, Floral Decoration, Entrance Arch, Lighting and Table Decoration',
+      includes: [
+        'Mandap Setup',
+        'Stage Backdrop',
+        'Floral Decoration',
+        'Entrance Arch',
+        'Lighting',
+        'Table Decoration',
+      ],
+    },
+  ],
+  addOns: ['Premium Flowers', 'LED Lighting', 'Welcome Area Setup'],
+  minGuests: '50',
+  maxGuests: '1500',
+  serviceAreas: ['Surat', 'Navsari', 'Bharuch', 'Ahmedabad'],
+  availableForBooking: true,
+  coverImage: '/uploads/demo/decorators/decorator-1-cover.jpg',
+  gallery: [
+    '/uploads/demo/decorators/decorator-7-cover.jpg',
+    '/uploads/demo/decorators/decorator-2-cover.jpg',
+    '/uploads/demo/decorators/decorator-3-cover.jpg',
+    '/uploads/demo/decorators/decorator-gallery-tables.jpg',
+  ],
+  cancellationPolicy: 'Refund according to cancellation timing and confirmed agreement.',
+  advancePayment: '30% advance on confirmation.',
+  termsAndConditions:
+    'Venue structural access and power backup required 8 hours prior to ceremony. All details are demonstration values.',
+  serviceAreasText: 'Surat, Navsari, Bharuch, Ahmedabad',
+  pdfBrochures: [],
+};
+
 const getError = (error) => error.response?.data?.message || error.message || 'Something went wrong. Please try again.';
+const parseCommaSeparated = (value) =>
+  (Array.isArray(value) ? value : String(value || '').split(','))
+    .map((item) => item.trim())
+    .filter(Boolean);
 
 export default function VendorServicesPage() {
   const { serviceTypeParam, id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const requestedServiceType = new URLSearchParams(location.search).get('serviceType');
+  const routeKey = `${location.pathname}${location.search}`;
 
   // Route paths matching
   const isAddRoute = location.pathname.includes('/add');
@@ -184,23 +453,44 @@ export default function VendorServicesPage() {
   const editing = isEditRoute && Boolean(id);
 
   // Determine initial serviceType from route URL if provided
-  let initialType = 'venue';
+  let initialType = ['venue', 'catering', 'decorator'].includes(requestedServiceType)
+    ? requestedServiceType
+    : 'venue';
   if (location.pathname.includes('/catering') || serviceTypeParam === 'catering') initialType = 'catering';
   else if (location.pathname.includes('/decorator') || serviceTypeParam === 'decorator') initialType = 'decorator';
   else if (location.pathname.includes('/venue') || serviceTypeParam === 'venue') initialType = 'venue';
 
-  const [serviceType, setServiceType] = useState(initialType);
+  const [serviceSelection, setServiceSelection] = useState(() => ({
+    routeKey,
+    serviceType: initialType,
+  }));
+  const serviceType = serviceSelection.routeKey === routeKey
+    ? serviceSelection.serviceType
+    : initialType;
+  const setServiceType = (nextServiceType) => setServiceSelection({
+    routeKey,
+    serviceType: nextServiceType,
+  });
   const [activeTab, setActiveTab] = useState('all');
+  const [search, setSearch] = useState('');
+  const [workingId, setWorkingId] = useState('');
+  const [inspectingService, setInspectingService] = useState(null);
+  const [deletingService, setDeletingService] = useState(null);
+  const [availabilityVenue, setAvailabilityVenue] = useState(null);
+  const [blockedEntries, setBlockedEntries] = useState([]);
+  const [newBlockedDate, setNewBlockedDate] = useState('');
+  const [newBlockedReason, setNewBlockedReason] = useState('');
+  const [savingAvailability, setSavingAvailability] = useState(false);
 
   // Lists
   const [venues, setVenues] = useState([]);
   const [caterings, setCaterings] = useState([]);
   const [decorators, setDecorators] = useState([]);
 
-  // Forms
-  const [venueForm, setVenueForm] = useState(emptyVenueForm);
-  const [cateringForm, setCateringForm] = useState(emptyCateringForm);
-  const [decoratorForm, setDecoratorForm] = useState(emptyDecoratorForm);
+  // Forms (prefilled with editable demo data in Add mode; loaded from DB in Edit mode)
+  const [venueForm, setVenueForm] = useState(() => (editing ? emptyVenueForm : demoVenueForm));
+  const [cateringForm, setCateringForm] = useState(() => (editing ? emptyCateringForm : demoCateringForm));
+  const [decoratorForm, setDecoratorForm] = useState(() => (editing ? emptyDecoratorForm : demoDecoratorForm));
 
   // Image Upload state
   const [coverFile, setCoverFile] = useState(null);
@@ -225,17 +515,6 @@ export default function VendorServicesPage() {
     };
   }, []);
 
-  // Sync serviceType from params on load
-  useEffect(() => {
-    if (serviceTypeParam) {
-      setServiceType(serviceTypeParam);
-    } else if (location.pathname.includes('/catering')) {
-      setServiceType('catering');
-    } else if (location.pathname.includes('/venues')) {
-      setServiceType('venue');
-    }
-  }, [serviceTypeParam, location.pathname]);
-
   // Load services or single edit service
   useEffect(() => {
     let active = true;
@@ -258,7 +537,9 @@ export default function VendorServicesPage() {
               whatsappNumber: venue.whatsappNumber || '',
               floatingCapacity: venue.floatingCapacity ? String(venue.floatingCapacity) : '',
               diningSeatingCapacity: venue.diningSeatingCapacity ? String(venue.diningSeatingCapacity) : String(venue.seatingCapacity ?? ''),
-              availableSpaces: venue.availableSpaces || ['Indoor AC Hall', 'Outdoor Lawn'],
+              availableSpaces: Array.isArray(venue.availableSpaces)
+                ? venue.availableSpaces
+                : ['Indoor AC Hall', 'Outdoor Lawn'],
               parking: venue.parking || { carCapacity: Number(venue.parkingCapacity || 0), bikeCapacity: 0, valetService: 'Available' },
               complimentaryRooms: venue.complimentaryRooms || { bridalAcRooms: 1, guestRooms: Number(venue.numberOfRooms || 2) },
               baseRentalAmount: String(venue.baseRentalAmount || venue.startingPrice || ''),
@@ -341,17 +622,24 @@ export default function VendorServicesPage() {
               packages: dec.packages || [],
               addOns: dec.addOns || [],
               serviceAreas: dec.serviceAreas || [],
+              serviceAreasText: (dec.serviceAreas || []).join(', '),
+              pdfBrochures: dec.pdfBrochures || [],
               gallery: dec.gallery || [],
               decorRequirements: dec.decorRequirements || emptyDecoratorForm.decorRequirements,
             });
           }
         } else if (isAddRoute) {
+          setVenueForm(demoVenueForm);
+          setCateringForm(demoCateringForm);
+          setDecoratorForm(demoDecoratorForm);
           setMessage('');
           setFieldErrors({});
           setCoverFile(null);
           setGalleryFiles([]);
           setCoverPreview('');
           setGalleryPreviews([]);
+          setLegalProofFile(null);
+          setLegalProofPreview('');
         } else {
           // List view — load all vendor services in parallel
           const [venueList, cateringList, decoratorList] = await Promise.all([
@@ -602,10 +890,10 @@ export default function VendorServicesPage() {
       city: decoratorForm.city.trim(),
       area: decoratorForm.area ? decoratorForm.area.trim() : '',
       yearsOfExperience: Number(decoratorForm.yearsOfExperience || 0),
-      decorationServices: decoratorForm.decorationServices,
-      decorationStyles: decoratorForm.decorationStyles,
+      decorationServices: parseCommaSeparated(decoratorForm.decorationServices),
+      decorationStyles: parseCommaSeparated(decoratorForm.decorationStyles),
       decorRequirements: decoratorForm.decorRequirements,
-      eventTypes: decoratorForm.eventTypes,
+      eventTypes: parseCommaSeparated(decoratorForm.eventTypes),
       venueTypes: decoratorForm.venueTypes,
       startingPrice: Number(decoratorForm.startingPrice),
       pricingType: decoratorForm.pricingType,
@@ -616,8 +904,9 @@ export default function VendorServicesPage() {
       addOns: decoratorForm.addOns,
       minGuests: Number(decoratorForm.minGuests || 50),
       maxGuests: Number(decoratorForm.maxGuests || 1000),
-      serviceAreas: decoratorForm.serviceAreas,
+      serviceAreas: parseCommaSeparated(decoratorForm.serviceAreasText ?? decoratorForm.serviceAreas),
       availableForBooking: Boolean(decoratorForm.availableForBooking),
+      pdfBrochures: Array.isArray(decoratorForm.pdfBrochures) ? decoratorForm.pdfBrochures : [],
       coverImage: coverImage || '',
       gallery: [...(decoratorForm.gallery || []), ...uploadedGallery],
       cancellationPolicy: decoratorForm.cancellationPolicy ? decoratorForm.cancellationPolicy.trim() : '',
@@ -633,6 +922,7 @@ export default function VendorServicesPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (!event.nativeEvent.submitter?.matches('[data-service-submit]')) return;
     setSaving(true);
     setError('');
     setMessage('');
@@ -655,138 +945,682 @@ export default function VendorServicesPage() {
 
   // Toggle active status
   const toggleItemActive = async (item, type) => {
+    setWorkingId(item._id);
+    setError('');
+    setMessage('');
     try {
       if (type === 'venue') await setVenueActive(item._id, !item.isActive);
       else if (type === 'catering') await setCateringActive(item._id, !item.isActive);
       else if (type === 'decorator') await setDecoratorActive(item._id, !item.isActive);
+      setMessage(`"${item.venueName || item.companyName || item.businessName}" ${item.isActive ? 'paused' : 'activated'}.`);
       await refreshAllLists();
     } catch (apiError) {
       setError(getError(apiError));
+    } finally {
+      setWorkingId('');
     }
   };
 
-  // Delete item
-  const removeItem = async (item, type) => {
-    if (!window.confirm(`Delete "${item.venueName || item.companyName || item.businessName}"?`)) return;
+  // Delete item (with confirmation modal)
+  const confirmDeleteItem = async () => {
+    if (!deletingService) return;
+    const { item, type } = deletingService;
+    setWorkingId(item._id);
+    setError('');
+    setMessage('');
     try {
       if (type === 'venue') await deleteVenue(item._id);
       else if (type === 'catering') await deleteCatering(item._id);
       else if (type === 'decorator') await deleteDecorator(item._id);
+      setMessage(`"${item.venueName || item.companyName || item.businessName}" deleted.`);
+      setDeletingService(null);
+      setInspectingService(null);
       await refreshAllLists();
     } catch (apiError) {
       setError(getError(apiError));
+    } finally {
+      setWorkingId('');
     }
   };
 
+  // Venue availability modal helpers
+  const openAvailabilityModal = (venue) => {
+    const initial = Array.isArray(venue.blockedDateDetails) && venue.blockedDateDetails.length > 0
+      ? venue.blockedDateDetails.map((d) => ({
+          date: new Date(d.date).toISOString().slice(0, 10),
+          reason: d.reason || 'Manually blocked',
+        }))
+      : (venue.blockedDates || []).map((d) => ({
+          date: new Date(d).toISOString().slice(0, 10),
+          reason: 'Manually blocked',
+        }));
+    setBlockedEntries(initial.sort((a, b) => a.date.localeCompare(b.date)));
+    setNewBlockedDate('');
+    setNewBlockedReason('');
+    setAvailabilityVenue(venue);
+  };
+
+  const addBlockedEntry = () => {
+    if (!newBlockedDate) return;
+    if (blockedEntries.some((entry) => entry.date === newBlockedDate)) return;
+    setBlockedEntries((prev) =>
+      [...prev, { date: newBlockedDate, reason: newBlockedReason.trim() || 'Manually blocked' }].sort((a, b) =>
+        a.date.localeCompare(b.date)
+      )
+    );
+    setNewBlockedDate('');
+    setNewBlockedReason('');
+  };
+
+  const removeBlockedEntry = (dateStr) => {
+    setBlockedEntries((prev) => prev.filter((entry) => entry.date !== dateStr));
+  };
+
+  const saveVenueAvailability = async () => {
+    if (!availabilityVenue) return;
+    setSavingAvailability(true);
+    setError('');
+    setMessage('');
+    try {
+      const dates = blockedEntries.map((e) => e.date);
+      await updateBlockedDates(availabilityVenue._id, dates, blockedEntries);
+      setMessage(`Availability updated for "${availabilityVenue.venueName}".`);
+      setAvailabilityVenue(null);
+      await refreshAllLists();
+    } catch (apiError) {
+      setError(getError(apiError));
+    } finally {
+      setSavingAvailability(false);
+    }
+  };
+
+  const allServicesCombined = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = [
+      ...venues.map((v) => ({ type: 'venue', label: 'Venue', name: v.venueName, city: v.city, data: v })),
+      ...caterings.map((c) => ({ type: 'catering', label: 'Catering', name: c.companyName, city: c.city, data: c })),
+      ...decorators.map((d) => ({ type: 'decorator', label: 'Decorator', name: d.businessName, city: d.city, data: d })),
+    ];
+    return list.filter((entry) => {
+      if (activeTab !== 'all' && entry.type !== activeTab) return false;
+      if (!q) return true;
+      return (
+        entry.name?.toLowerCase().includes(q) ||
+        entry.city?.toLowerCase().includes(q) ||
+        entry.label.toLowerCase().includes(q)
+      );
+    });
+  }, [venues, caterings, decorators, activeTab, search]);
+
+  const serviceSummary = useMemo(() => {
+    const all = [...venues, ...caterings, ...decorators];
+    return {
+      total: all.length,
+      approved: all.filter((s) => s.approvalStatus === 'approved' && s.isActive).length,
+      pending: all.filter((s) => s.approvalStatus === 'pending').length,
+      attention: all.filter((s) => s.approvalStatus === 'rejected' || !s.isActive).length,
+    };
+  }, [venues, caterings, decorators]);
+
   // Render List View if not add/edit form
   if (!showForm) {
+    const noticeMsg = message || location.state?.notice || '';
     return (
       <main className="venue-management-page">
-        <header className="venue-management-heading">
+        <header className="admin-page-header">
           <div>
-            <p className="eyebrow">Vendor workspace</p>
-            <h1>My Services</h1>
-            <p>Manage your venues, catering options, and wedding decorator services.</p>
+            <span className="admin-page-eyebrow">
+              <FeatherIcon name="briefcase" size={13} />
+              Vendor Workspace
+            </span>
+            <h1 className="admin-page-title">My Services</h1>
+            <p className="admin-page-subtitle">
+              Manage your wedding venues, catering packages, and decoration studios, plus venue date availability.
+            </p>
           </div>
-          <Link className="primary-button" to="/vendor/services/add">
-            + Add Service
-          </Link>
+          <div className="admin-page-actions">
+            <button
+              type="button"
+              className="admin-btn admin-btn-secondary"
+              onClick={() => {
+                setLoading(true);
+                refreshAllLists().finally(() => setLoading(false));
+              }}
+              disabled={loading}
+            >
+              <FeatherIcon name="refresh-cw" size={15} />
+              <span>Refresh</span>
+            </button>
+            <Link className="admin-btn admin-btn-primary" to="/vendor/services/add">
+              <FeatherIcon name="plus" size={15} />
+              <span>Add Service</span>
+            </Link>
+          </div>
         </header>
 
-        {location.state?.notice && <div className="venue-alert success" role="status">{location.state.notice}</div>}
-        {error && <div className="venue-alert error" role="alert">{error}</div>}
+        {/* Summary KPIs */}
+        <div className="admin-kpi-grid cols-4">
+          <div className="admin-kpi-card">
+            <div>
+              <div className="admin-kpi-label">Total Listings</div>
+              <div className="admin-kpi-value">{loading ? '—' : serviceSummary.total}</div>
+            </div>
+            <div className="admin-kpi-icon"><FeatherIcon name="briefcase" size={18} /></div>
+          </div>
+          <div className="admin-kpi-card tone-green">
+            <div>
+              <div className="admin-kpi-label">Approved &amp; Live</div>
+              <div className="admin-kpi-value">{loading ? '—' : serviceSummary.approved}</div>
+            </div>
+            <div className="admin-kpi-icon"><FeatherIcon name="check-circle" size={18} /></div>
+          </div>
+          <div className="admin-kpi-card tone-amber">
+            <div>
+              <div className="admin-kpi-label">Pending Approval</div>
+              <div className="admin-kpi-value">{loading ? '—' : serviceSummary.pending}</div>
+            </div>
+            <div className="admin-kpi-icon"><FeatherIcon name="clock" size={18} /></div>
+          </div>
+          <div className="admin-kpi-card">
+            <div>
+              <div className="admin-kpi-label">Inactive / Rejected</div>
+              <div className="admin-kpi-value">{loading ? '—' : serviceSummary.attention}</div>
+            </div>
+            <div className="admin-kpi-icon"><FeatherIcon name="alert-circle" size={18} /></div>
+          </div>
+        </div>
 
-        <div className="admin-filter-tabs" style={{ marginBottom: '25px' }}>
-          <button type="button" className={activeTab === 'all' ? 'active' : ''} onClick={() => setActiveTab('all')}>All Services ({venues.length + caterings.length + decorators.length})</button>
-          <button type="button" className={activeTab === 'venue' ? 'active' : ''} onClick={() => setActiveTab('venue')}>Venues ({venues.length})</button>
-          <button type="button" className={activeTab === 'catering' ? 'active' : ''} onClick={() => setActiveTab('catering')}>Catering ({caterings.length})</button>
-          <button type="button" className={activeTab === 'decorator' ? 'active' : ''} onClick={() => setActiveTab('decorator')}>Wedding Decorators ({decorators.length})</button>
+        <AdminFeedbackBanner type="success" message={noticeMsg} onDismiss={() => setMessage('')} />
+        <AdminFeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
+
+        {/* Filter & Search Toolbar */}
+        <div className="admin-toolbar">
+          <div className="admin-segmented-tabs" role="group" aria-label="Filter services by category">
+            <button
+              type="button"
+              className={`admin-segmented-tab ${activeTab === 'all' ? 'active' : ''}`}
+              onClick={() => setActiveTab('all')}
+            >
+              <span>All Services</span>
+              <span className="admin-tab-count">{venues.length + caterings.length + decorators.length}</span>
+            </button>
+            <button
+              type="button"
+              className={`admin-segmented-tab ${activeTab === 'venue' ? 'active' : ''}`}
+              onClick={() => setActiveTab('venue')}
+            >
+              <FeatherIcon name="map-pin" size={13} />
+              <span>Venues</span>
+              <span className="admin-tab-count">{venues.length}</span>
+            </button>
+            <button
+              type="button"
+              className={`admin-segmented-tab ${activeTab === 'catering' ? 'active' : ''}`}
+              onClick={() => setActiveTab('catering')}
+            >
+              <FeatherIcon name="coffee" size={13} />
+              <span>Catering</span>
+              <span className="admin-tab-count">{caterings.length}</span>
+            </button>
+            <button
+              type="button"
+              className={`admin-segmented-tab ${activeTab === 'decorator' ? 'active' : ''}`}
+              onClick={() => setActiveTab('decorator')}
+            >
+              <FeatherIcon name="palette" size={13} />
+              <span>Decorators</span>
+              <span className="admin-tab-count">{decorators.length}</span>
+            </button>
+          </div>
+
+          <div className="admin-toolbar-right">
+            <div className="admin-search-input-wrap">
+              <FeatherIcon name="search" size={15} />
+              <input
+                type="search"
+                className="form-control form-control-sm"
+                placeholder="Search service name or city…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </div>
         </div>
 
         {loading ? (
-          <div className="venue-state">Loading your services…</div>
+          <AdminLoadingState message="Loading your services…" />
+        ) : allServicesCombined.length === 0 ? (
+          <AdminEmptyState
+            icon="briefcase"
+            title="No services found"
+            description={
+              search || activeTab !== 'all'
+                ? 'Try clearing your search filter or switching service category tabs.'
+                : 'Add your first wedding venue, catering package, or decorator studio to start receiving enquiries.'
+            }
+            action={
+              <Link className="admin-btn admin-btn-primary admin-btn-sm" to="/vendor/services/add">
+                <FeatherIcon name="plus" size={14} />
+                <span>Add New Service</span>
+              </Link>
+            }
+          />
         ) : (
-          <div className="vendor-venue-grid">
-            {/* VENUES */}
-            {(activeTab === 'all' || activeTab === 'venue') &&
-              venues.map((venue) => (
-                <article className="vendor-venue-card" key={venue._id}>
-                  <VenueImage className="vendor-venue-cover" src={venue.coverImage} alt={venue.venueName} />
-                  <div className="vendor-venue-card-content">
-                    <div className="venue-title-status">
-                      <div>
-                        <span className="eyebrow" style={{ color: '#d97706', fontWeight: 600 }}>VENUE</span>
-                        <h2>{venue.venueName}</h2>
-                        <p>{venue.city}, {venue.state}</p>
+          <div className="admin-entity-list">
+            {allServicesCombined.map(({ type, label, name, data }) => {
+              const isBusy = workingId === data._id;
+              return (
+                <article className="admin-entity-card" key={`${type}-${data._id}`}>
+                  <div className={`admin-entity-layout ${type === 'decorator' && !data.coverImage ? 'no-media' : ''}`}>
+                    {type === 'catering' ? (
+                      <CateringImage className="admin-entity-thumb" src={data.coverImage} alt={name} />
+                    ) : (type === 'venue' || data.coverImage) ? (
+                      <VenueImage className="admin-entity-thumb" src={data.coverImage} alt={name} />
+                    ) : null}
+
+                    <div className="min-w-0">
+                      <div className="admin-entity-head">
+                        <div className="min-w-0">
+                          <div className="admin-entity-subline mb-1">
+                            <span className={`admin-category-pill pill-${type}`}>{label}</span>
+                            {data.city && (
+                              <span className="d-inline-flex align-items-center gap-1">
+                                <FeatherIcon name="map-pin" size={12} />
+                                {data.city}{data.state ? `, ${data.state}` : data.area ? `, ${data.area}` : ''}
+                              </span>
+                            )}
+                            <span className="d-inline-flex align-items-center gap-1">
+                              <FeatherIcon name="calendar" size={12} />
+                              Updated {formatDate(data.updatedAt || data.createdAt)}
+                            </span>
+                          </div>
+                          <h2 className="admin-entity-title">{name}</h2>
+                        </div>
+
+                        <div className="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+                          <AdminStatusBadge status={data.approvalStatus} />
+                          <AdminStatusBadge
+                            status={data.isActive ? 'active' : 'inactive'}
+                            label={data.isActive ? 'Visible' : 'Paused'}
+                          />
+                        </div>
                       </div>
-                      <span className={`moderation-badge ${venue.approvalStatus}`}>{venue.approvalStatus}</span>
-                    </div>
-                    <p className="vendor-venue-price">{formatPrice(venue.startingPrice)} <span>{venue.priceType}</span></p>
-                    <div className="vendor-venue-actions">
-                      <Link to={`/vendor/services/edit/venue/${venue._id}`}>Edit</Link>
-                      <button type="button" onClick={() => toggleItemActive(venue, 'venue')}>{venue.isActive ? 'Deactivate' : 'Activate'}</button>
-                      <button type="button" className="danger-link" onClick={() => removeItem(venue, 'venue')}>Delete</button>
+
+                      {/* Metadata Grid */}
+                      {type === 'venue' && (
+                        <div className="admin-meta-grid">
+                          <div>
+                            <span className="admin-meta-item-label">Venue Type</span>
+                            <span className="admin-meta-item-value">{formatText(data.venueType)}</span>
+                          </div>
+                          <div>
+                            <span className="admin-meta-item-label">Starting Price</span>
+                            <span className="admin-meta-item-value">
+                              {formatINR(data.baseRentalAmount ?? data.startingPrice)} · {formatText(data.priceType, 'Per Event')}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="admin-meta-item-label">Guest Capacity</span>
+                            <span className="admin-meta-item-value">
+                              {data.minimumGuests ?? 0}–{data.maximumGuests ?? 0} guests
+                            </span>
+                          </div>
+                          <div>
+                            <span className="admin-meta-item-label">Blocked Dates</span>
+                            <span className="admin-meta-item-value">
+                              {data.blockedDates?.length || 0} date(s)
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {type === 'catering' && (
+                        <div className="admin-meta-grid">
+                          <div>
+                            <span className="admin-meta-item-label">Dietary Type</span>
+                            <span className="admin-meta-item-value">{formatText(data.dietaryType, 'Veg')}</span>
+                          </div>
+                          <div>
+                            <span className="admin-meta-item-label">Price Per Plate</span>
+                            <span className="admin-meta-item-value">{formatINR(data.pricePerPlate)} / plate</span>
+                          </div>
+                          <div>
+                            <span className="admin-meta-item-label">Guest Range</span>
+                            <span className="admin-meta-item-value">
+                              {data.minCapacity ?? 0}–{data.maxCapacity ?? 0} guests
+                            </span>
+                          </div>
+                          <div>
+                            <span className="admin-meta-item-label">FSSAI License</span>
+                            <span className="admin-meta-item-value">{formatText(data.fssaiLicense, 'Not provided')}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {type === 'decorator' && (
+                        <div className="admin-meta-grid">
+                          <div>
+                            <span className="admin-meta-item-label">Pricing Model</span>
+                            <span className="admin-meta-item-value">{formatText(data.pricingType, 'Custom Quote')}</span>
+                          </div>
+                          <div>
+                            <span className="admin-meta-item-label">Starting Price</span>
+                            <span className="admin-meta-item-value">{formatINR(data.startingPrice)}</span>
+                          </div>
+                          <div>
+                            <span className="admin-meta-item-label">Services</span>
+                            <span className="admin-meta-item-value">{formatList(data.decorationServices)}</span>
+                          </div>
+                          <div>
+                            <span className="admin-meta-item-label">Categories / Styles</span>
+                            <span className="admin-meta-item-value">{formatList(data.decorationStyles)}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {data.approvalStatus === 'rejected' && data.rejectionReason && (
+                        <div className="admin-callout admin-callout-danger">
+                          <span><strong>Rejection Reason:</strong> {data.rejectionReason}</span>
+                        </div>
+                      )}
+
+                      <div className="admin-entity-actions">
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn-view admin-btn-sm"
+                          onClick={() => setInspectingService({ type, label, name, data })}
+                        >
+                          <FeatherIcon name="eye" size={14} />
+                          <span>View Details</span>
+                        </button>
+
+                        <div className="d-flex flex-wrap gap-2">
+                          {type === 'venue' && (
+                            <button
+                              type="button"
+                              className="admin-btn admin-btn-secondary admin-btn-sm"
+                              onClick={() => openAvailabilityModal(data)}
+                            >
+                              <FeatherIcon name="calendar" size={14} />
+                              <span>Update Availability</span>
+                            </button>
+                          )}
+                          <Link
+                            to={`/vendor/services/edit/${type}/${data._id}`}
+                            className="admin-btn admin-btn-edit admin-btn-sm"
+                          >
+                            <FeatherIcon name="edit" size={14} />
+                            <span>Edit</span>
+                          </Link>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn-secondary admin-btn-sm"
+                            disabled={isBusy}
+                            onClick={() => toggleItemActive(data, type)}
+                          >
+                            <FeatherIcon name={data.isActive ? 'slash' : 'check-circle'} size={14} />
+                            <span>{data.isActive ? 'Pause' : 'Activate'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn-danger-outline admin-btn-sm"
+                            disabled={isBusy}
+                            onClick={() => setDeletingService({ item: data, type, name })}
+                          >
+                            <FeatherIcon name="trash-2" size={14} />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </article>
-              ))}
-
-            {/* CATERING */}
-            {(activeTab === 'all' || activeTab === 'catering') &&
-              caterings.map((cater) => (
-                <article className="vendor-venue-card" key={cater._id}>
-                  <div className="vendor-venue-card-content" style={{ paddingTop: '20px' }}>
-                    <div className="venue-title-status">
-                      <div>
-                        <span className="eyebrow" style={{ color: '#059669', fontWeight: 600 }}>CATERING</span>
-                        <h2>{cater.companyName}</h2>
-                        <p>{cater.dietaryType} Catering</p>
-                      </div>
-                      <span className={`moderation-badge ${cater.approvalStatus}`}>{cater.approvalStatus}</span>
-                    </div>
-                    <p className="vendor-venue-price">{formatPrice(cater.pricePerPlate)} <span>Per Plate</span></p>
-                    <div className="vendor-venue-actions">
-                      <Link to={`/vendor/services/edit/catering/${cater._id}`}>Edit</Link>
-                      <button type="button" onClick={() => toggleItemActive(cater, 'catering')}>{cater.isActive ? 'Deactivate' : 'Activate'}</button>
-                      <button type="button" className="danger-link" onClick={() => removeItem(cater, 'catering')}>Delete</button>
-                    </div>
-                  </div>
-                </article>
-              ))}
-
-            {/* DECORATORS */}
-            {(activeTab === 'all' || activeTab === 'decorator') &&
-              decorators.map((dec) => (
-                <article className="vendor-venue-card" key={dec._id}>
-                  {dec.coverImage ? (
-                    <VenueImage className="vendor-venue-cover" src={dec.coverImage} alt={dec.businessName} />
-                  ) : null}
-                  <div className="vendor-venue-card-content" style={{ paddingTop: dec.coverImage ? '12px' : '20px' }}>
-                    <div className="venue-title-status">
-                      <div>
-                        <span className="eyebrow" style={{ color: '#7c3aed', fontWeight: 600 }}>WEDDING DECORATOR</span>
-                        <h2>{dec.businessName}</h2>
-                        <p>{dec.city}{dec.area ? `, ${dec.area}` : ''}</p>
-                      </div>
-                      <span className={`moderation-badge ${dec.approvalStatus}`}>{dec.approvalStatus}</span>
-                    </div>
-                    <p className="vendor-venue-price">{formatPrice(dec.startingPrice)} <span>{dec.pricingType}</span></p>
-
-                    {dec.approvalStatus === 'rejected' && dec.rejectionReason && (
-                      <div className="venue-alert error" style={{ margin: '10px 0', fontSize: '0.85rem' }}>
-                        <strong>Rejection Reason:</strong> {dec.rejectionReason}
-                      </div>
-                    )}
-
-                    <div className="vendor-venue-actions">
-                      <Link to={`/vendor/services/edit/decorator/${dec._id}`}>Edit</Link>
-                      <button type="button" onClick={() => toggleItemActive(dec, 'decorator')}>{dec.isActive ? 'Deactivate' : 'Activate'}</button>
-                      <button type="button" className="danger-link" onClick={() => removeItem(dec, 'decorator')}>Delete</button>
-                    </div>
-                  </div>
-                </article>
-              ))}
+              );
+            })}
           </div>
+        )}
+
+        {/* VIEW SERVICE DETAILS MODAL */}
+        {inspectingService && (
+          <AdminModal
+            title={inspectingService.name}
+            subtitle={`${inspectingService.label} Listing · ${formatText(inspectingService.data.city)}`}
+            size="lg"
+            onClose={() => setInspectingService(null)}
+            footer={
+              <>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-cancel"
+                  onClick={() => setInspectingService(null)}
+                >
+                  Close
+                </button>
+                <Link
+                  to={`/vendor/services/edit/${inspectingService.type}/${inspectingService.data._id}`}
+                  className="admin-btn admin-btn-primary"
+                >
+                  <FeatherIcon name="edit" size={14} />
+                  <span>Edit Service</span>
+                </Link>
+              </>
+            }
+          >
+            <div className="d-flex align-items-center gap-2 mb-3 flex-wrap">
+              <AdminStatusBadge status={inspectingService.data.approvalStatus} />
+              <AdminStatusBadge
+                status={inspectingService.data.isActive ? 'active' : 'inactive'}
+                label={inspectingService.data.isActive ? 'Visible in Marketplace' : 'Paused'}
+              />
+            </div>
+
+            <div className="admin-section-box">
+              <div className="admin-section-box-title">
+                <FeatherIcon name="info" size={14} />
+                Description
+              </div>
+              <p className="small text-dark mb-0" style={{ whiteSpace: 'pre-line' }}>
+                {formatText(inspectingService.data.description, 'No description provided.')}
+              </p>
+            </div>
+
+            <div className="admin-section-box mb-0">
+              <div className="admin-section-box-title">
+                <FeatherIcon name="layers" size={14} />
+                Key Listing Information
+              </div>
+              <div className="admin-kv-grid small">
+                <div>
+                  <span className="admin-kv-label">Location</span>
+                  <span className="admin-kv-value">
+                    {[inspectingService.data.address, inspectingService.data.area, inspectingService.data.city, inspectingService.data.state]
+                      .filter(Boolean)
+                      .join(', ') || 'Not provided'}
+                  </span>
+                </div>
+                <div>
+                  <span className="admin-kv-label">Contact</span>
+                  <span className="admin-kv-value">
+                    {formatText(inspectingService.data.contactPhone || inspectingService.data.contactNumber)} ·{' '}
+                    {formatText(inspectingService.data.contactEmail || inspectingService.data.email)}
+                  </span>
+                </div>
+                {inspectingService.type === 'venue' && (
+                  <>
+                    <div>
+                      <span className="admin-kv-label">Available Spaces</span>
+                      <span className="admin-kv-value">{formatList(inspectingService.data.availableSpaces)}</span>
+                    </div>
+                    <div>
+                      <span className="admin-kv-label">Facilities</span>
+                      <span className="admin-kv-value">{formatList(inspectingService.data.facilities)}</span>
+                    </div>
+                  </>
+                )}
+                {inspectingService.type === 'catering' && (
+                  <>
+                    <div>
+                      <span className="admin-kv-label">Cuisines</span>
+                      <span className="admin-kv-value">{formatList(inspectingService.data.cuisines)}</span>
+                    </div>
+                    <div>
+                      <span className="admin-kv-label">Operational Locations</span>
+                      <span className="admin-kv-value">{formatList(inspectingService.data.operationalLocations)}</span>
+                    </div>
+                  </>
+                )}
+                {inspectingService.type === 'decorator' && (
+                  <>
+                    <div>
+                      <span className="admin-kv-label">Services Offered</span>
+                      <span className="admin-kv-value">{formatList(inspectingService.data.decorationServices)}</span>
+                    </div>
+                    <div>
+                      <span className="admin-kv-label">Decoration Styles</span>
+                      <span className="admin-kv-value">{formatList(inspectingService.data.decorationStyles)}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </AdminModal>
+        )}
+
+        {/* UPDATE VENUE AVAILABILITY MODAL */}
+        {availabilityVenue && (
+          <AdminModal
+            title="Update Venue Availability"
+            subtitle={availabilityVenue.venueName}
+            onClose={() => {
+              if (!savingAvailability) setAvailabilityVenue(null);
+            }}
+            footer={
+              <>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-cancel"
+                  disabled={savingAvailability}
+                  onClick={() => setAvailabilityVenue(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-primary"
+                  disabled={savingAvailability}
+                  onClick={saveVenueAvailability}
+                >
+                  <FeatherIcon name="check-circle" size={14} />
+                  <span>{savingAvailability ? 'Saving…' : 'Save Availability'}</span>
+                </button>
+              </>
+            }
+          >
+            <p className="small text-muted mb-3">
+              Block dates when your venue is unavailable for bookings. Couples will not be able to request these dates.
+            </p>
+            <div className="row g-2 align-items-end mb-3">
+              <div className="col-sm-5">
+                <label className="form-label small fw-semibold mb-1" htmlFor="avail-date">Date</label>
+                <input
+                  id="avail-date"
+                  type="date"
+                  className="form-control form-control-sm"
+                  min={new Date().toISOString().slice(0, 10)}
+                  value={newBlockedDate}
+                  onChange={(e) => setNewBlockedDate(e.target.value)}
+                />
+              </div>
+              <div className="col-sm-5">
+                <label className="form-label small fw-semibold mb-1" htmlFor="avail-reason">Reason (optional)</label>
+                <input
+                  id="avail-reason"
+                  type="text"
+                  className="form-control form-control-sm"
+                  placeholder="e.g. Maintenance / Private event"
+                  value={newBlockedReason}
+                  onChange={(e) => setNewBlockedReason(e.target.value)}
+                />
+              </div>
+              <div className="col-sm-2">
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-secondary admin-btn-sm w-100"
+                  onClick={addBlockedEntry}
+                  disabled={!newBlockedDate}
+                >
+                  <FeatherIcon name="plus" size={14} />
+                  <span>Add</span>
+                </button>
+              </div>
+            </div>
+
+            {blockedEntries.length === 0 ? (
+              <div className="admin-callout">
+                <span>No blocked dates set. All future dates are currently open.</span>
+              </div>
+            ) : (
+              <div className="d-flex flex-column gap-2">
+                {blockedEntries.map((entry) => (
+                  <div
+                    key={entry.date}
+                    className="d-flex justify-content-between align-items-center p-2 rounded border bg-light small"
+                  >
+                    <div>
+                      <strong className="text-dark">{formatDate(entry.date, { utc: true })}</strong>
+                      <span className="text-muted ms-2">{entry.reason}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-danger-outline admin-btn-sm"
+                      onClick={() => removeBlockedEntry(entry.date)}
+                      title="Remove blocked date"
+                    >
+                      <FeatherIcon name="trash-2" size={13} />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </AdminModal>
+        )}
+
+        {/* DELETE CONFIRMATION MODAL */}
+        {deletingService && (
+          <AdminModal
+            title="Delete Service Listing"
+            subtitle={deletingService.name}
+            tone="danger"
+            onClose={() => {
+              if (!workingId) setDeletingService(null);
+            }}
+            footer={
+              <>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-cancel"
+                  disabled={Boolean(workingId)}
+                  onClick={() => setDeletingService(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-danger"
+                  disabled={Boolean(workingId)}
+                  onClick={confirmDeleteItem}
+                >
+                  <FeatherIcon name="trash-2" size={14} />
+                  <span>{workingId ? 'Deleting…' : 'Confirm Delete'}</span>
+                </button>
+              </>
+            }
+          >
+            <p className="small text-dark mb-0">
+              Are you sure you want to permanently delete <strong>{deletingService.name}</strong>? This action cannot be undone.
+            </p>
+          </AdminModal>
         )}
       </main>
     );
@@ -795,51 +1629,53 @@ export default function VendorServicesPage() {
   // Common Add / Edit Service Form
   return (
     <main className="venue-management-page venue-form-page w-100" style={{ width: '100%', maxWidth: '100%', margin: 0, padding: 0 }}>
-      <Link className="back-link" to="/vendor/services">← Back to My Services</Link>
-      
-      <header className="venue-management-heading">
+      <header className="admin-page-header">
         <div>
-          <p className="eyebrow">Service workspace</p>
-          <h1>{editing ? 'Edit Service' : 'Add Service'}</h1>
-          <p>Select your service type below. The form will adjust automatically.</p>
+          <span className="admin-page-eyebrow">
+            <FeatherIcon name="briefcase" size={13} />
+            Service Workspace
+          </span>
+          <h1 className="admin-page-title">{editing ? 'Edit Service Listing' : 'Add New Service'}</h1>
+          <p className="admin-page-subtitle">
+            Complete the service details below. New or updated listings are submitted for admin moderation.
+          </p>
+        </div>
+        <div className="admin-page-actions">
+          <Link className="admin-btn admin-btn-secondary" to="/vendor/services">
+            <FeatherIcon name="arrow-left" size={14} />
+            <span>Back to My Services</span>
+          </Link>
         </div>
       </header>
 
-      {error && <div className="venue-alert error" role="alert">{error}</div>}
-      {message && <div className="venue-alert success" role="status">{message}</div>}
+      <AdminFeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
+      <AdminFeedbackBanner type="success" message={message} onDismiss={() => setMessage('')} />
 
       <form className="venue-edit-form w-100" style={{ width: '100%', maxWidth: '100%' }} onSubmit={handleSubmit}>
-        {/* ONE COMMON SERVICE TYPE DROPDOWN AT THE TOP */}
-        <section className="venue-form-section" style={{ borderLeft: '4px solid #4f46e5', background: '#f8fafc' }}>
-          <div className="venue-form-grid">
-            <label className="form-full" style={{ fontSize: '1.1rem' }}>
-              <strong>Service Type</strong>
-              <select
-                className="service-type-dropdown"
-                value={serviceType}
-                onChange={(e) => handleServiceTypeChange(e.target.value)}
-                disabled={editing} // lock service type during edit of an existing ID
-                style={{
-                  width: '100%',
-                  padding: '12px 16px',
-                  fontSize: '1rem',
-                  fontWeight: '600',
-                  marginTop: '6px',
-                  borderRadius: '6px',
-                  border: '2px solid #cbd5e1',
-                  background: '#ffffff',
-                }}
-              >
-                <option value="venue">Venue</option>
-                <option value="catering">Catering</option>
-                <option value="decorator">Wedding Decorator</option>
-              </select>
-              {editing && <small style={{ color: '#64748b', marginTop: '4px', display: 'block' }}>Editing existing {serviceType} service</small>}
+        <section className="card mb-4">
+          <div className="card-body">
+            <label className="form-label small fw-bold text-uppercase text-muted mb-1" htmlFor="vendor-service-type">
+              Service Category
             </label>
+            <select
+              id="vendor-service-type"
+              className="form-select"
+              value={serviceType}
+              onChange={(e) => handleServiceTypeChange(e.target.value)}
+              disabled={editing}
+            >
+              <option value="venue">Wedding Venue</option>
+              <option value="catering">Catering Service</option>
+              <option value="decorator">Wedding Decorator</option>
+            </select>
+            {editing && (
+              <small className="text-muted d-block mt-1">
+                Editing existing {serviceType} listing.
+              </small>
+            )}
           </div>
         </section>
 
-        {/* CONDITIONAL RENDERING OF SERVICE FIELDS */}
         {serviceType === 'venue' && (
           <VenueFields
             form={venueForm}
@@ -881,10 +1717,11 @@ export default function VendorServicesPage() {
         )}
 
         {serviceType !== 'decorator' && (
-          <div className="venue-form-submit-row" style={{ marginTop: '30px' }}>
-            <p>New or edited listings will be submitted for admin review.</p>
-            <button className="primary-button" type="submit" disabled={saving}>
-              {saving ? 'Saving service…' : editing ? 'Save Service' : 'Save Service'}
+          <div className="admin-entity-actions bg-white p-3 rounded border mt-4">
+            <span className="small text-muted">New or edited listings will be submitted for admin review.</span>
+            <button className="admin-btn admin-btn-primary" type="submit" data-service-submit disabled={saving}>
+              <FeatherIcon name="check-circle" size={15} />
+              <span>{saving ? 'Saving Service…' : 'Save Service'}</span>
             </button>
           </div>
         )}

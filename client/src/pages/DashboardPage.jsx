@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
-import { getAdminVenueBookings, getUserVenueBookings, getVendorVenueBookings } from '../services/bookingService';
-import { getAdminVenues, getVendorVenues } from '../services/venueService';
+import { getAdminVenueBookings } from '../services/bookingService';
+import { getAdminOverview } from '../services/adminService';
+import { getVendorVenues } from '../services/venueService';
 import { getUserVenueEnquiries, getVendorVenueEnquiries } from '../services/venueEnquiryService';
 import { getUserCateringInquiries, getVendorCateringInquiries } from '../services/cateringInquiryService';
 import { getUserDecoratorEnquiries, getVendorDecoratorEnquiries } from '../services/decoratorEnquiryService';
 import { getVendorCatering } from '../services/cateringService';
 import { getVendorDecorators } from '../services/decoratorService';
+import { getVendorReviews } from '../services/vendorService';
 import { getNotifications } from '../services/notificationService';
 import UserPortalLayout from '../components/user/UserPortalLayout';
 import { MandalaFiligree, OrnamentalDivider } from '../components/user/VivaahMotifs';
 import VendorProfileEditor from '../components/VendorProfileEditor';
 import FeatherIcon from '../components/adminkit/FeatherIcon';
+import AdminOperationsConsole from '../components/admin/AdminOperationsConsole';
+import AdminStatusBadge from '../components/admin/AdminStatusBadge';
+import { AdminEmptyState, AdminFeedbackBanner, AdminLoadingState } from '../components/admin/AdminPageStates';
 
 const dateLabel = (date) => {
   if (!date) return 'TBD';
@@ -36,14 +41,14 @@ export default function DashboardPage({ role }) {
   const [userCateringInquiries, setUserCateringInquiries] = useState([]);
   const [userDecoratorInquiries, setUserDecoratorInquiries] = useState([]);
   const [userNotifications, setUserNotifications] = useState([]);
-  const [venues, setVenues] = useState([]);
-  const [venueStats, setVenueStats] = useState({ total: 0, pending: 0, approved: 0, rejected: 0, disabled: 0 });
+  const [adminOverview, setAdminOverview] = useState(null);
   const [vendorVenues, setVendorVenues] = useState([]);
   const [vendorCatering, setVendorCatering] = useState([]);
   const [vendorDecorators, setVendorDecorators] = useState([]);
   const [venueEnquiries, setVenueEnquiries] = useState([]);
   const [cateringInquiries, setCateringInquiries] = useState([]);
   const [decoratorEnquiries, setDecoratorEnquiries] = useState([]);
+  const [vendorReviews, setVendorReviews] = useState([]);
   const [activeEnquiryFilter, setActiveEnquiryFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -53,64 +58,53 @@ export default function DashboardPage({ role }) {
     const load = async () => {
       try {
         if (role === 'user') {
-          const [vBookings, vEnquiries, cInquiries, dEnquiries, notifs] = await Promise.all([
-            getUserVenueBookings().catch(() => []),
+          const [vEnquiries, cInquiries, dEnquiries, notifs] = await Promise.all([
             getUserVenueEnquiries().catch(() => []),
             getUserCateringInquiries().catch(() => []),
             getUserDecoratorEnquiries().catch(() => []),
             getNotifications().catch(() => []),
           ]);
           if (active) {
-            const mergedVenueList = Array.from(
-              new Map([...(vBookings || []), ...(vEnquiries || [])].map((item) => [item._id, item])).values()
-            );
-            setBookings(vBookings || []);
-            setUserVenueEnquiries(mergedVenueList);
+            setUserVenueEnquiries(vEnquiries || []);
             setUserCateringInquiries(cInquiries || []);
             setUserDecoratorInquiries(dEnquiries || []);
             setUserNotifications(Array.isArray(notifs) ? notifs : []);
           }
         } else if (role === 'vendor') {
           const [
-            venBookRes,
             venEnqRes,
             catInqRes,
             decEnqRes,
             venListRes,
             catListRes,
             decListRes,
+            revListRes,
           ] = await Promise.all([
-            getVendorVenueBookings().catch(() => []),
             getVendorVenueEnquiries().catch(() => []),
             getVendorCateringInquiries().catch(() => []),
             getVendorDecoratorEnquiries().catch(() => []),
             getVendorVenues().catch(() => []),
             getVendorCatering().catch(() => []),
             getVendorDecorators().catch(() => []),
+            user?.id ? getVendorReviews(user.id).catch(() => []) : Promise.resolve([]),
           ]);
           if (active) {
-            const rawVenues = [...(venBookRes || []), ...(venEnqRes || [])];
-            const dedupedVenues = Array.from(
-              new Map(rawVenues.map((item) => [item._id?.toString() || item.id, item])).values()
-            );
-            setVenueEnquiries(dedupedVenues);
+            setVenueEnquiries(venEnqRes || []);
             setCateringInquiries(catInqRes || []);
             setDecoratorEnquiries(decEnqRes || []);
             setVendorVenues(venListRes || []);
             setVendorCatering(catListRes || []);
             setVendorDecorators(decListRes || []);
-            setBookings(dedupedVenues);
-            setVenues(venListRes || []);
+            setVendorReviews(Array.isArray(revListRes) ? revListRes : []);
           }
         } else {
-          const [bookingResult, venueResult] = await Promise.all([
-            getAdminVenueBookings(),
-            getAdminVenues(),
+          const [overviewResult, bookingResult] = await Promise.all([
+            getAdminOverview(),
+            getAdminVenueBookings().catch(() => []),
           ]);
           if (active) {
-            setBookings(bookingResult || []);
-            setVenues(venueResult?.data || []);
-            if (venueResult?.stats) setVenueStats(venueResult.stats);
+            setAdminOverview(overviewResult || null);
+            setBookings(overviewResult?.recentBookings || bookingResult || []);
           }
         }
       } catch (apiError) {
@@ -123,7 +117,7 @@ export default function DashboardPage({ role }) {
     return () => {
       active = false;
     };
-  }, [role]);
+  }, [role, user?.id]);
 
   // =========================================================================
   // USER DASHBOARD (Wedora Indian Wedding Pastel Redesign)
@@ -139,7 +133,15 @@ export default function DashboardPage({ role }) {
         eventDate: item.eventDate || item.eventSchedule?.[0]?.eventDate,
         guestCount: item.guestCount || item.eventSchedule?.[0]?.guestCount || 0,
         status: item.status || 'pending',
-        quoteAmount: Number(item.quotation?.finalPayableAmount || item.quotation?.totalEstimatedAmount || item.quotation?.estimatedTotal || item.estimatedPrice || 0),
+        quoteAmount: Number(
+          item.quotation?.finalPayableAmountAfterDiscount ??
+            item.quotation?.finalPayableAmount ??
+            item.quotation?.totalEstimatedAmount ??
+            item.quotation?.estimatedTotal ??
+            item.estimatedPrice ??
+            item.response?.estimatedPrice ??
+            0
+        ),
         hasResponse: Boolean(item.quotation || item.response || item.vendorResponse),
         vendorNote: item.quotation?.vendorNotes || item.quotation?.vendorMessage || item.response?.vendorMessage || item.vendorResponse || '',
         link: item.isBookingRecord ? `/user/bookings/${item._id}` : '/user/bookings',
@@ -492,128 +494,333 @@ export default function DashboardPage({ role }) {
   }
 
   // =========================================================================
-  // ADMIN DASHBOARD (AdminKit Template Design)
+  // ADMIN DASHBOARD (Wedora Enterprise Platform Control Center)
   // =========================================================================
   if (role === 'admin') {
+    const svc = adminOverview?.services || {
+      venues: { total: 0, pending: 0, approved: 0, rejected: 0, disabled: 0 },
+      catering: { total: 0, pending: 0, approved: 0, rejected: 0, disabled: 0 },
+      decorators: { total: 0, pending: 0, approved: 0, rejected: 0, disabled: 0 },
+      totalListings: 0,
+      totalPending: 0,
+      totalApproved: 0,
+    };
+    const people = adminOverview?.people || { usersCount: 0, verifiedUsersCount: 0, vendorsCount: 0, verifiedVendorsCount: 0 };
+    const activity = adminOverview?.activity || {
+      venueBookingsCount: 0,
+      venueEnquiriesCount: 0,
+      cateringInquiriesCount: 0,
+      decoratorEnquiriesCount: 0,
+      totalRequests: 0,
+      confirmedBookingsCount: 0,
+      completedBookingsCount: 0,
+      estimatedPipelineValue: 0,
+    };
+    const reviewsStats = adminOverview?.reviews || { totalReviews: 0, approvedReviews: 0, hiddenReviews: 0, averageRating: 0 };
+    const pendingQueue = adminOverview?.pendingQueue || [];
+    const topCities = adminOverview?.topCities || [];
+
+    const pct = (part, total) => (total > 0 ? Math.round((part / total) * 100) : 0);
+
     return (
       <div className="admin-overview">
-        <div className="content-heading d-flex justify-content-between align-items-center">
+        {/* Clean Enterprise Page Header */}
+        <header className="admin-page-header">
           <div>
-            <h1 className="content-title">Platform Overview</h1>
-            <p className="content-subtitle">
-              Monitor venue listings, booking requests, and service moderation activity.
+            <span className="admin-page-eyebrow">
+              <FeatherIcon name="grid" size={13} />
+              Wedora Admin Control Center
+            </span>
+            <h1 className="admin-page-title">Platform Operations &amp; Moderation</h1>
+            <p className="admin-page-subtitle">
+              Monitor service approvals, review live couple enquiries, track confirmed bookings, and oversee marketplace health.
             </p>
           </div>
-          <div>
-            <Link to="/admin/venues" className="btn-adminkit-primary">
+          <div className="admin-page-actions">
+            <Link to="/admin/venues" className="admin-btn admin-btn-secondary">
               <FeatherIcon name="map-pin" size={15} />
-              <span>Review Venues ({venueStats.pending})</span>
+              <span>Venues ({svc.venues.pending} pending)</span>
+            </Link>
+            <Link to="/admin/catering" className="admin-btn admin-btn-secondary">
+              <FeatherIcon name="coffee" size={15} />
+              <span>Catering ({svc.catering.pending} pending)</span>
+            </Link>
+            <Link to="/admin/decorators" className="admin-btn admin-btn-secondary">
+              <FeatherIcon name="palette" size={15} />
+              <span>Decorators ({svc.decorators.pending} pending)</span>
             </Link>
           </div>
-        </div>
+        </header>
 
-        {error && <div className="alert alert-danger mb-4">{error}</div>}
+        <AdminFeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
 
-        {/* AdminKit Stat Cards */}
-        <div className="row g-3 mb-4">
-          <div className="col-sm-6 col-xl-3">
-            <div className="stat-card">
-              <div>
-                <div className="stat-label">Total Venue Listings</div>
-                <div className="stat-value">{loading ? '—' : venueStats.total}</div>
-                <div className="small text-muted mt-1">Platform capacity</div>
-              </div>
-              <div className="stat-icon-circle">
-                <FeatherIcon name="map-pin" size={22} />
+        {/* Actionable Pending Moderation Alert */}
+        {!loading && svc.totalPending > 0 && (
+          <div className="admin-pending-alert">
+            <div className="d-flex align-items-center gap-2">
+              <FeatherIcon name="alert-circle" size={18} style={{ color: '#B45309' }} />
+              <div className="small text-dark">
+                <strong>{svc.totalPending} vendor listing{svc.totalPending > 1 ? 's' : ''}</strong> awaiting moderation review
+                ({svc.venues.pending} Venue · {svc.catering.pending} Catering · {svc.decorators.pending} Decorator).
               </div>
             </div>
-          </div>
-
-          <div className="col-sm-6 col-xl-3">
-            <div className="stat-card stat-warning">
-              <div>
-                <div className="stat-label">Pending Reviews</div>
-                <div className="stat-value text-warning">{loading ? '—' : venueStats.pending}</div>
-                <div className="small text-muted mt-1">Requires approval</div>
-              </div>
-              <div className="stat-icon-circle">
-                <FeatherIcon name="alert-circle" size={22} />
-              </div>
-            </div>
-          </div>
-
-          <div className="col-sm-6 col-xl-3">
-            <div className="stat-card stat-success">
-              <div>
-                <div className="stat-label">Active Approved Venues</div>
-                <div className="stat-value text-success">{loading ? '—' : venueStats.approved}</div>
-                <div className="small text-muted mt-1">Live in marketplace</div>
-              </div>
-              <div className="stat-icon-circle">
-                <FeatherIcon name="check-circle" size={22} />
-              </div>
-            </div>
-          </div>
-
-          <div className="col-sm-6 col-xl-3">
-            <div className="stat-card stat-info">
-              <div>
-                <div className="stat-label">Total Bookings</div>
-                <div className="stat-value text-info">{loading ? '—' : bookings.length}</div>
-                <div className="small text-muted mt-1">Across all partners</div>
-              </div>
-              <div className="stat-icon-circle">
-                <FeatherIcon name="calendar" size={22} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Content Cards / Tables */}
-        <div className="row g-4">
-          <div className="col-lg-7">
-            <div className="card">
-              <div className="card-header">
-                <h5 className="card-title">Recently Submitted Venues</h5>
-                <Link to="/admin/venues" className="btn btn-sm btn-outline-primary fw-semibold">
-                  Moderate Venues &rarr;
+            <div className="d-flex gap-2 flex-wrap">
+              {svc.venues.pending > 0 && (
+                <Link to="/admin/venues" className="admin-btn admin-btn-primary admin-btn-sm">
+                  <FeatherIcon name="map-pin" size={13} />
+                  <span>Review Venues</span>
                 </Link>
+              )}
+              {svc.catering.pending > 0 && (
+                <Link to="/admin/catering" className="admin-btn admin-btn-primary admin-btn-sm">
+                  <FeatherIcon name="coffee" size={13} />
+                  <span>Review Catering</span>
+                </Link>
+              )}
+              {svc.decorators.pending > 0 && (
+                <Link to="/admin/decorators" className="admin-btn admin-btn-primary admin-btn-sm">
+                  <FeatherIcon name="palette" size={13} />
+                  <span>Review Decorators</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 5-Column KPI Grid */}
+        <div className="admin-kpi-grid">
+          <div className="admin-kpi-card tone-amber">
+            <div>
+              <div className="admin-kpi-label">Pending Moderation</div>
+              <div className="admin-kpi-value">{loading ? '—' : svc.totalPending}</div>
+              <div className="admin-kpi-meta">Across all 3 categories</div>
+            </div>
+            <div className="admin-kpi-icon">
+              <FeatherIcon name="alert-circle" size={18} />
+            </div>
+          </div>
+
+          <div className="admin-kpi-card tone-green">
+            <div>
+              <div className="admin-kpi-label">Approved Listings</div>
+              <div className="admin-kpi-value">{loading ? '—' : svc.totalApproved}</div>
+              <div className="admin-kpi-meta">of {svc.totalListings} total submitted</div>
+            </div>
+            <div className="admin-kpi-icon">
+              <FeatherIcon name="check-circle" size={18} />
+            </div>
+          </div>
+
+          <div className="admin-kpi-card tone-blue">
+            <div>
+              <div className="admin-kpi-label">Enquiries &amp; Bookings</div>
+              <div className="admin-kpi-value">{loading ? '—' : activity.totalRequests}</div>
+              <div className="admin-kpi-meta">{activity.confirmedBookingsCount} confirmed</div>
+            </div>
+            <div className="admin-kpi-icon">
+              <FeatherIcon name="message-square" size={18} />
+            </div>
+          </div>
+
+          <div className="admin-kpi-card">
+            <div>
+              <div className="admin-kpi-label">Confirmed Pipeline</div>
+              <div className="admin-kpi-value" style={{ fontSize: '1.25rem' }}>
+                {loading ? '—' : formatCurrency(activity.estimatedPipelineValue)}
+              </div>
+              <div className="admin-kpi-meta">Venue, catering &amp; decor</div>
+            </div>
+            <div className="admin-kpi-icon">
+              <FeatherIcon name="credit-card" size={18} />
+            </div>
+          </div>
+
+          <div className="admin-kpi-card">
+            <div>
+              <div className="admin-kpi-label">Users &amp; Vendors</div>
+              <div className="admin-kpi-value">{loading ? '—' : people.usersCount + people.vendorsCount}</div>
+              <div className="admin-kpi-meta">
+                {people.usersCount} couples · {people.vendorsCount} vendors
+              </div>
+            </div>
+            <div className="admin-kpi-icon">
+              <FeatherIcon name="users" size={18} />
+            </div>
+          </div>
+        </div>
+
+        {/* Three Dedicated Service Tabs + 2-Day Advance Reminders */}
+        <AdminOperationsConsole servicesStats={svc} />
+
+        {/* Marketplace Supply Health & Demand Distribution */}
+        <div className="row g-4 mb-4">
+          <div className="col-lg-6">
+            <div className="card h-100 mb-0">
+              <div className="card-header">
+                <h5 className="card-title">Marketplace Supply &amp; Moderation Health</h5>
+                <span className="small text-muted">{svc.totalListings} listings</span>
+              </div>
+              <div className="card-body">
+                {[
+                  { label: 'Wedding Venues', data: svc.venues, link: '/admin/venues' },
+                  { label: 'Catering Services', data: svc.catering, link: '/admin/catering' },
+                  { label: 'Wedding Decorators', data: svc.decorators, link: '/admin/decorators' },
+                ].map((row) => (
+                  <div className="admin-metric-bar-row" key={row.label}>
+                    <div className="admin-metric-bar-head">
+                      <Link to={row.link} className="fw-semibold text-dark text-decoration-none">
+                        {row.label}
+                      </Link>
+                      <span className="small text-muted">
+                        <strong className="text-success">{row.data.approved}</strong> approved ·{' '}
+                        <strong className="text-warning">{row.data.pending}</strong> pending ·{' '}
+                        <span>{row.data.total} total</span>
+                      </span>
+                    </div>
+                    <div className="admin-progress-track">
+                      <div
+                        className="admin-progress-seg-approved"
+                        style={{ width: `${pct(row.data.approved, row.data.total)}%` }}
+                        title={`Approved: ${row.data.approved}`}
+                      />
+                      <div
+                        className="admin-progress-seg-pending"
+                        style={{ width: `${pct(row.data.pending, row.data.total)}%` }}
+                        title={`Pending: ${row.data.pending}`}
+                      />
+                      <div
+                        className="admin-progress-seg-other"
+                        style={{ width: `${pct(row.data.rejected + row.data.disabled, row.data.total)}%` }}
+                        title={`Rejected/Disabled: ${row.data.rejected + row.data.disabled}`}
+                      />
+                    </div>
+                  </div>
+                ))}
+
+                <hr className="my-3" />
+                <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 small">
+                  <div className="d-flex align-items-center gap-3">
+                    <span><span className="d-inline-block rounded-circle me-1" style={{ width: 8, height: 8, background: '#1cbb8c' }} />Approved</span>
+                    <span><span className="d-inline-block rounded-circle me-1" style={{ width: 8, height: 8, background: '#fcb92c' }} />Pending</span>
+                    <span><span className="d-inline-block rounded-circle me-1" style={{ width: 8, height: 8, background: '#cbd5e1' }} />Rejected / Disabled</span>
+                  </div>
+                  <Link to="/admin/reviews" className="fw-semibold text-decoration-none d-inline-flex align-items-center gap-1" style={{ color: '#493449' }}>
+                    <FeatherIcon name="star" size={13} />
+                    <span>{reviewsStats.averageRating || '0'} avg ({reviewsStats.totalReviews} reviews)</span>
+                    <FeatherIcon name="arrow-right" size={13} />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-lg-6">
+            <div className="card h-100 mb-0">
+              <div className="card-header">
+                <h5 className="card-title">Demand Distribution &amp; Top Cities</h5>
+                <Link to="/admin/enquiries" className="admin-btn admin-btn-secondary admin-btn-sm">
+                  <span>All Enquiries</span>
+                  <FeatherIcon name="arrow-right" size={13} />
+                </Link>
+              </div>
+              <div className="card-body">
+                <div className="row g-2 mb-3">
+                  <div className="col-6 col-sm-3">
+                    <div className="p-2 rounded border text-center" style={{ background: '#FAF8FA' }}>
+                      <span className="d-block small text-muted">Venue Bookings</span>
+                      <strong className="fs-5 text-dark">{activity.venueBookingsCount}</strong>
+                    </div>
+                  </div>
+                  <div className="col-6 col-sm-3">
+                    <div className="p-2 rounded border text-center" style={{ background: '#FAF8FA' }}>
+                      <span className="d-block small text-muted">Venue Enq.</span>
+                      <strong className="fs-5 text-dark">{activity.venueEnquiriesCount}</strong>
+                    </div>
+                  </div>
+                  <div className="col-6 col-sm-3">
+                    <div className="p-2 rounded border text-center" style={{ background: '#FAF8FA' }}>
+                      <span className="d-block small text-muted">Catering Inq.</span>
+                      <strong className="fs-5 text-dark">{activity.cateringInquiriesCount}</strong>
+                    </div>
+                  </div>
+                  <div className="col-6 col-sm-3">
+                    <div className="p-2 rounded border text-center" style={{ background: '#FAF8FA' }}>
+                      <span className="d-block small text-muted">Decor Enq.</span>
+                      <strong className="fs-5 text-dark">{activity.decoratorEnquiriesCount}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="small fw-bold text-muted text-uppercase mb-2" style={{ letterSpacing: '0.04em' }}>
+                  Top Active Marketplace Cities
+                </div>
+                {topCities.length === 0 ? (
+                  <p className="small text-muted mb-0">Approved listings with cities will appear here.</p>
+                ) : (
+                  <div className="row g-2">
+                    {topCities.map((c) => (
+                      <div className="col-6 col-sm-4" key={c.city}>
+                        <div className="admin-city-chip">
+                          <span className="fw-semibold text-dark text-truncate d-inline-flex align-items-center gap-1">
+                            <FeatherIcon name="map-pin" size={12} className="text-muted flex-shrink-0" />
+                            <span>{c.city}</span>
+                          </span>
+                          <span className="badge bg-light text-dark border">{c.count}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Pending Queue & Recent Bookings */}
+        <div className="row g-4">
+          <div className="col-lg-6">
+            <div className="card mb-0">
+              <div className="card-header">
+                <h5 className="card-title">Pending Moderation Queue</h5>
+                <AdminStatusBadge status={pendingQueue.length > 0 ? 'pending' : 'approved'} label={`${pendingQueue.length} waiting`} />
               </div>
               <div className="card-body p-0">
                 {loading ? (
-                  <div className="p-4 text-center text-muted">Loading venue listings…</div>
-                ) : venues.length === 0 ? (
-                  <div className="p-4 text-center text-muted">No venue listings have been submitted yet.</div>
+                  <div className="p-3"><AdminLoadingState message="Loading pending submissions…" /></div>
+                ) : pendingQueue.length === 0 ? (
+                  <div className="p-3">
+                    <AdminEmptyState
+                      icon="check-circle"
+                      title="Moderation queue is clear"
+                      description="No pending Venue, Catering, or Decorator approvals at this moment."
+                    />
+                  </div>
                 ) : (
                   <div className="table-responsive">
                     <table className="table table-hover mb-0">
                       <thead>
                         <tr>
-                          <th>Venue Name</th>
-                          <th>Vendor / City</th>
-                          <th>Status</th>
+                          <th>Service</th>
+                          <th>Vendor &amp; City</th>
                           <th className="text-end">Action</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {venues.slice(0, 6).map((venue) => (
-                          <tr key={venue._id}>
+                        {pendingQueue.map((item) => (
+                          <tr key={`${item.category}-${item._id}`}>
                             <td>
-                              <div className="fw-bold text-dark">{venue.venueName}</div>
-                              <div className="text-muted small">{venue.venueType}</div>
+                              <span className={`admin-category-pill pill-${item.category}`}>{item.category}</span>
+                              <div className="fw-bold text-dark mt-1">{item.title}</div>
+                              <div className="text-muted small">{item.subTitle}</div>
                             </td>
                             <td>
-                              <div>{venue.vendor?.businessName || venue.vendor?.name || 'Vendor partner'}</div>
-                              <div className="text-muted small">{venue.city}, {venue.state || 'Gujarat'}</div>
-                            </td>
-                            <td>
-                              <span className={`badge badge-${venue.approvalStatus}`}>
-                                {venue.approvalStatus}
-                              </span>
+                              <div className="fw-medium text-dark">{item.vendorName}</div>
+                              <div className="text-muted small">{item.city}</div>
                             </td>
                             <td className="text-end">
-                              <Link to="/admin/venues" className="btn btn-sm btn-light border py-1 px-2 fw-semibold">
-                                Review
+                              <Link to={item.link} className="admin-btn admin-btn-view admin-btn-sm">
+                                <FeatherIcon name="eye" size={13} />
+                                <span>Review</span>
                               </Link>
                             </td>
                           </tr>
@@ -626,47 +833,61 @@ export default function DashboardPage({ role }) {
             </div>
           </div>
 
-          <div className="col-lg-5">
-            <div className="card">
+          <div className="col-lg-6">
+            <div className="card mb-0">
               <div className="card-header">
-                <h5 className="card-title">Recent Venue Bookings</h5>
-                <Link to="/admin/bookings" className="btn btn-sm btn-outline-primary fw-semibold">
-                  View All &rarr;
+                <h5 className="card-title">Recent Platform Bookings</h5>
+                <Link to="/admin/bookings" className="admin-btn admin-btn-secondary admin-btn-sm">
+                  <span>View All</span>
+                  <FeatherIcon name="arrow-right" size={13} />
                 </Link>
               </div>
               <div className="card-body p-0">
                 {loading ? (
-                  <div className="p-4 text-center text-muted">Loading booking records…</div>
+                  <div className="p-3"><AdminLoadingState message="Loading booking records…" /></div>
                 ) : bookings.length === 0 ? (
-                  <div className="p-4 text-center text-muted">No venue booking records recorded yet.</div>
+                  <div className="p-3">
+                    <AdminEmptyState
+                      icon="calendar"
+                      title="No bookings recorded yet"
+                      description="Confirmed and pending platform bookings will appear here."
+                    />
+                  </div>
                 ) : (
                   <div className="table-responsive">
                     <table className="table table-hover mb-0">
                       <thead>
                         <tr>
-                          <th>Customer</th>
+                          <th>Customer &amp; Service</th>
                           <th>Event Date</th>
                           <th className="text-end">Status</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {bookings.slice(0, 6).map((booking) => (
-                          <tr key={booking._id}>
-                            <td>
-                              <div className="fw-bold text-dark">{booking.user?.name || 'Customer'}</div>
-                              <div className="text-muted small">{booking.venue?.venueName || 'Venue'}</div>
-                            </td>
-                            <td>
-                              <div>{dateLabel(booking.eventDate)}</div>
-                              <div className="text-muted small">{booking.guestCount} guests</div>
-                            </td>
-                            <td className="text-end">
-                              <span className={`badge badge-${booking.status}`}>
-                                {booking.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
+                        {bookings.slice(0, 8).map((booking) => {
+                          const serviceTitle =
+                            booking.venue?.venueName ||
+                            booking.decorator?.businessName ||
+                            booking.catering?.companyName ||
+                            'Service Booking';
+                          return (
+                            <tr key={booking._id}>
+                              <td>
+                                <div className="fw-bold text-dark">{booking.user?.name || 'Customer'}</div>
+                                <div className="text-muted small">
+                                  <span className="text-capitalize">{booking.serviceType || 'venue'}</span> · {serviceTitle}
+                                </div>
+                              </td>
+                              <td>
+                                <div className="fw-medium text-dark">{dateLabel(booking.eventDate)}</div>
+                                <div className="text-muted small">{booking.guestCount} guests</div>
+                              </td>
+                              <td className="text-end">
+                                <AdminStatusBadge status={booking.status} />
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -802,90 +1023,84 @@ export default function DashboardPage({ role }) {
 
   return (
     <div className="vendor-overview">
-      <div className="content-heading d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <header className="admin-page-header">
         <div>
-          <h1 className="content-title">Good morning, {user?.name || 'Partner'}</h1>
-          <p className="content-subtitle">Here's how your wedding business is performing today across all services.</p>
+          <span className="admin-page-eyebrow">
+            <FeatherIcon name="grid" size={13} />
+            Vendor Partner Workspace
+          </span>
+          <h1 className="admin-page-title">Welcome, {user?.name || 'Partner'}</h1>
+          <p className="admin-page-subtitle">
+            Monitor customer enquiries, manage quotations and bookings, and keep your services updated.
+          </p>
         </div>
-        <div className="d-flex gap-2 flex-wrap">
-          <Link to="/vendor/services/add" className="btn-adminkit-primary">
+        <div className="admin-page-actions">
+          <Link to="/vendor/services/add" className="admin-btn admin-btn-primary">
             <FeatherIcon name="plus" size={15} />
             <span>Add Service</span>
           </Link>
-          <Link to="/vendor/bookings" className="btn-adminkit-secondary">
+          <Link to="/vendor/bookings" className="admin-btn admin-btn-secondary">
             <FeatherIcon name="calendar" size={15} />
             <span>View Enquiries</span>
           </Link>
         </div>
-      </div>
+      </header>
 
-      {error && <div className="alert alert-danger mb-4">{error}</div>}
+      <AdminFeedbackBanner type="error" message={error} onDismiss={() => setError('')} />
 
-      {/* AdminKit Stat Cards */}
-      <div className="row g-3 mb-4">
-        <div className="col-sm-6 col-xl-3">
-          <div className="stat-card">
-            <div>
-              <div className="stat-label">Total Enquiries</div>
-              <div className="stat-value">{loading ? '—' : totalVendorEnquiriesCount}</div>
-              <div className="small text-muted mt-1">
-                {loading
-                  ? 'Loading…'
-                  : `${venueEnquiries.length} Venues · ${cateringInquiries.length} Catering · ${decoratorEnquiries.length} Decor`}
-              </div>
+      {/* Enterprise KPI Strip */}
+      <div className="admin-kpi-grid cols-4">
+        <div className="admin-kpi-card tone-blue">
+          <div>
+            <div className="admin-kpi-label">Total Enquiries</div>
+            <div className="admin-kpi-value">{loading ? '—' : totalVendorEnquiriesCount}</div>
+            <div className="admin-kpi-meta">
+              {loading
+                ? 'Loading…'
+                : `${venueEnquiries.length} Venue · ${cateringInquiries.length} Catering · ${decoratorEnquiries.length} Decor`}
             </div>
-            <div className="stat-icon-circle">
-              <FeatherIcon name="calendar" size={22} />
-            </div>
+          </div>
+          <div className="admin-kpi-icon">
+            <FeatherIcon name="message-square" size={18} />
           </div>
         </div>
 
-        <div className="col-sm-6 col-xl-3">
-          <div className="stat-card stat-success">
-            <div>
-              <div className="stat-label">Upcoming Bookings</div>
-              <div className="stat-value text-success">
-                {loading ? '—' : upcomingVendorBookings.length}
-              </div>
-              <div className="small text-muted mt-1">Accepted & confirmed events</div>
-            </div>
-            <div className="stat-icon-circle">
-              <FeatherIcon name="check-circle" size={22} />
-            </div>
+        <div className="admin-kpi-card tone-green">
+          <div>
+            <div className="admin-kpi-label">Upcoming Bookings</div>
+            <div className="admin-kpi-value">{loading ? '—' : upcomingVendorBookings.length}</div>
+            <div className="admin-kpi-meta">Accepted &amp; confirmed events</div>
+          </div>
+          <div className="admin-kpi-icon">
+            <FeatherIcon name="check-circle" size={18} />
           </div>
         </div>
 
-        <div className="col-sm-6 col-xl-3">
-          <div className="stat-card stat-info">
-            <div>
-              <div className="stat-label">Confirmed Estimates</div>
-              <div className="stat-value text-info" style={{ fontSize: '1.45rem' }}>
-                {loading ? '—' : `₹${confirmedVendorEstimatesTotal.toLocaleString('en-IN')}`}
-              </div>
-              <div className="small text-muted mt-1">From accepted quotes & bookings</div>
+        <div className="admin-kpi-card">
+          <div>
+            <div className="admin-kpi-label">Confirmed Estimates</div>
+            <div className="admin-kpi-value" style={{ fontSize: '1.25rem' }}>
+              {loading ? '—' : formatCurrency(confirmedVendorEstimatesTotal)}
             </div>
-            <div className="stat-icon-circle">
-              <FeatherIcon name="dollar-sign" size={22} />
-            </div>
+            <div className="admin-kpi-meta">From accepted quotes &amp; bookings</div>
+          </div>
+          <div className="admin-kpi-icon">
+            <FeatherIcon name="credit-card" size={18} />
           </div>
         </div>
 
-        <div className="col-sm-6 col-xl-3">
-          <div className="stat-card stat-warning">
-            <div>
-              <div className="stat-label">Active Approved Services</div>
-              <div className="stat-value text-warning">
-                {loading ? '—' : totalActiveServicesCount}
-              </div>
-              <div className="small text-muted mt-1">
-                {loading
-                  ? 'Loading…'
-                  : `${activeVenuesList.length} Venues · ${activeCateringList.length} Catering · ${activeDecoratorsList.length} Decor`}
-              </div>
+        <div className="admin-kpi-card tone-amber">
+          <div>
+            <div className="admin-kpi-label">Active Services</div>
+            <div className="admin-kpi-value">{loading ? '—' : totalActiveServicesCount}</div>
+            <div className="admin-kpi-meta">
+              {loading
+                ? 'Loading…'
+                : `${activeVenuesList.length} Venue · ${activeCateringList.length} Catering · ${activeDecoratorsList.length} Decor`}
             </div>
-            <div className="stat-icon-circle">
-              <FeatherIcon name="map-pin" size={22} />
-            </div>
+          </div>
+          <div className="admin-kpi-icon">
+            <FeatherIcon name="map-pin" size={18} />
           </div>
         </div>
       </div>
@@ -893,78 +1108,145 @@ export default function DashboardPage({ role }) {
       {/* Booking Pipeline Stack & Profile Card */}
       <div className="row g-4 mb-4">
         <div className="col-lg-8">
-          <div className="card h-100">
+          <div className="card h-100 mb-0">
             <div className="card-header">
               <h5 className="card-title">Booking Pipeline Overview</h5>
-              <Link to="/vendor/bookings" className="btn btn-sm btn-outline-primary fw-semibold">
-                View Requests &rarr;
+              <Link to="/vendor/bookings" className="admin-btn admin-btn-secondary admin-btn-sm">
+                <span>View Requests</span>
+                <FeatherIcon name="arrow-right" size={13} />
               </Link>
             </div>
             <div className="card-body">
               {loading ? (
-                <div className="text-center text-muted py-4">Loading pipeline activity…</div>
+                <AdminLoadingState message="Loading pipeline activity…" />
               ) : allVendorEnquiries.length === 0 ? (
-                <div className="text-center text-muted py-4">
-                  No enquiry or booking activity yet. Customer requests across your services will appear here.
-                </div>
+                <AdminEmptyState
+                  icon="calendar"
+                  title="No enquiry activity yet"
+                  description="Customer requests across your venues, catering, and decoration listings will appear here."
+                />
               ) : (
-                <div className="row g-3">
+                <div className="row g-2 vendor-pipeline-grid">
                   {[
-                    ['pending', 'Pending Requests', 'warning', allVendorEnquiries.filter((i) => ['pending', 'sent'].includes(i.status)).length],
-                    ['quotation_sent', 'Quotation Sent', 'info', allVendorEnquiries.filter((i) => ['quotation_sent', 'responded'].includes(i.status)).length],
-                    ['accepted', 'Accepted by User', 'success', allVendorEnquiries.filter((i) => ['accepted', 'confirmed'].includes(i.status)).length],
-                    ['completed', 'Completed Events', 'primary', allVendorEnquiries.filter((i) => i.status === 'completed').length],
-                    ['declined', 'Declined / Closed', 'danger', allVendorEnquiries.filter((i) => ['rejected', 'cancelled', 'closed'].includes(i.status)).length],
-                    ['total', 'Total In Pipeline', 'secondary', allVendorEnquiries.length],
-                  ].map(([statusKey, label, color, count]) => (
+                    ['pending', 'Pending Requests', allVendorEnquiries.filter((i) => ['pending', 'sent'].includes(i.status)).length],
+                    ['quotation_sent', 'Quotation Sent', allVendorEnquiries.filter((i) => ['quotation_sent', 'responded'].includes(i.status)).length],
+                    ['accepted', 'Accepted by Couple', allVendorEnquiries.filter((i) => ['accepted', 'confirmed'].includes(i.status)).length],
+                    ['completed', 'Completed Events', allVendorEnquiries.filter((i) => i.status === 'completed').length],
+                    ['declined', 'Declined / Closed', allVendorEnquiries.filter((i) => ['rejected', 'cancelled', 'closed'].includes(i.status)).length],
+                    ['total', 'Total in Pipeline', allVendorEnquiries.length],
+                  ].map(([statusKey, label, count]) => (
                     <div className="col-sm-6 col-md-4" key={statusKey}>
-                      <div className="p-3 border rounded bg-light d-flex align-items-center justify-content-between">
+                      <div className="vendor-pipeline-stage">
                         <div>
-                          <div className="small text-muted fw-semibold">{label}</div>
-                          <div className={`fs-4 fw-bold text-${color}`}>{count}</div>
+                          <div className="vendor-pipeline-label">{label}</div>
+                          <div className="vendor-pipeline-count">{count}</div>
                         </div>
-                        <span className={`badge bg-${color}`}>{statusKey}</span>
+                        <AdminStatusBadge
+                          status={statusKey === 'total' ? 'viewed' : statusKey === 'declined' ? 'cancelled' : statusKey}
+                          label={statusKey === 'total' ? 'All' : undefined}
+                        />
                       </div>
                     </div>
                   ))}
                 </div>
               )}
+
+              {/* Verified Customer Reviews Preview */}
+              <div className="mt-4 pt-3 border-top">
+                <div className="d-flex justify-content-between align-items-center mb-2">
+                  <h6 className="fw-bold mb-0 d-inline-flex align-items-center gap-2 text-dark">
+                    <FeatherIcon name="star" size={15} />
+                    <span>Customer Reviews ({vendorReviews.length})</span>
+                  </h6>
+                  {user?.id && (
+                    <Link
+                      to={`/vendors/${user.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="small fw-semibold text-decoration-none d-inline-flex align-items-center gap-1"
+                      style={{ color: '#493449' }}
+                    >
+                      <span>View on public profile</span>
+                      <FeatherIcon name="external-link" size={12} />
+                    </Link>
+                  )}
+                </div>
+                {vendorReviews.length === 0 ? (
+                  <p className="small text-muted mb-0">
+                    Verified reviews from couples after completed bookings will appear here.
+                  </p>
+                ) : (
+                  <div className="row g-2">
+                    {vendorReviews.slice(0, 2).map((rev) => {
+                      const reviewerName =
+                        rev.user?.firstName || rev.user?.lastName
+                          ? `${rev.user.firstName || ''} ${rev.user.lastName || ''}`.trim()
+                          : rev.user?.name || 'Verified Couple';
+                      return (
+                        <div className="col-md-6" key={rev._id}>
+                          <div className="admin-section-box mb-0 h-100">
+                            <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
+                              <strong className="small text-dark">{reviewerName}</strong>
+                              <span className="d-inline-flex align-items-center gap-1 small fw-semibold text-dark">
+                                <FeatherIcon name="star" size={13} color="#D97706" fill="#F59E0B" />
+                                <span>{rev.rating}/5</span>
+                              </span>
+                            </div>
+                            <p className="small text-muted mb-1">“{rev.feedback}”</p>
+                            <span className="admin-tag-chip">{rev.serviceType}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
 
         <div className="col-lg-4">
-          <div className="card h-100">
+          <div className="card h-100 mb-0">
             <div className="card-header">
               <h5 className="card-title">Business Profile</h5>
-              <Link to="/vendor/services" className="btn btn-sm btn-light border">
-                Services
+              <Link to="/vendor/services" className="admin-btn admin-btn-secondary admin-btn-sm">
+                <FeatherIcon name="briefcase" size={13} />
+                <span>Services</span>
               </Link>
             </div>
-            <div className="card-body text-center d-flex flex-column justify-content-center align-items-center">
-              <div
-                className="avatar mb-3"
-                style={{ width: '64px', height: '64px', fontSize: '1.5rem', background: '#e8f0fe' }}
-              >
-                {user?.name?.charAt(0) || 'V'}
+            <div className="card-body d-flex flex-column">
+              <div className="d-flex align-items-center gap-3 pb-3 mb-3 border-bottom">
+                <div className="avatar flex-shrink-0" style={{ width: '48px', height: '48px', fontSize: '1.15rem' }}>
+                  {user?.name?.charAt(0)?.toUpperCase() || 'V'}
+                </div>
+                <div className="min-w-0">
+                  <div className="fw-bold text-dark text-truncate">{user?.businessName || user?.name || 'Vendor Business'}</div>
+                  <div className="text-muted small text-truncate d-flex align-items-center gap-1">
+                    <FeatherIcon name="mail" size={12} />
+                    <span>{user?.email}</span>
+                  </div>
+                  {user?.phone && (
+                    <div className="text-muted small d-flex align-items-center gap-1">
+                      <FeatherIcon name="phone" size={12} />
+                      <span>{user.phone}</span>
+                    </div>
+                  )}
+                </div>
               </div>
-              <h5 className="fw-bold mb-1">{user?.businessName || user?.name || 'Vendor Business'}</h5>
-              <p className="text-muted small mb-2">{user?.email}</p>
-              {user?.phone && <p className="text-secondary small mb-3">📞 {user.phone}</p>}
 
-              <div className="w-100 d-flex flex-column gap-2 mt-auto">
-                <VendorProfileEditor />
-                {user?.id && (
-                  <Link
-                    to={`/vendors/${user.id}`}
-                    className="btn btn-outline-secondary btn-sm w-100"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    View Public Profile ↗
-                  </Link>
-                )}
-              </div>
+              <VendorProfileEditor />
+
+              {user?.id && (
+                <Link
+                  to={`/vendors/${user.id}`}
+                  className="admin-btn admin-btn-secondary admin-btn-sm w-100 mt-2"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <FeatherIcon name="external-link" size={14} />
+                  <span>View Public Profile</span>
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -973,60 +1255,69 @@ export default function DashboardPage({ role }) {
       {/* Recent Requests Table & Quick Actions */}
       <div className="row g-4">
         <div className="col-lg-8">
-          <div className="card">
+          <div className="card mb-0">
             <div className="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <div className="d-flex align-items-center gap-2">
+              <div className="d-flex align-items-center flex-wrap gap-2">
                 <h5 className="card-title mb-0">Recent Customer Enquiries</h5>
-                <div className="btn-group btn-group-sm ms-2" role="group">
+                <div className="admin-segmented-tabs" role="group" aria-label="Filter recent enquiries">
                   <button
                     type="button"
-                    className={`btn ${activeEnquiryFilter === 'all' ? 'btn-primary' : 'btn-outline-secondary'}`}
+                    className={`admin-segmented-tab ${activeEnquiryFilter === 'all' ? 'active' : ''}`}
                     onClick={() => setActiveEnquiryFilter('all')}
                   >
-                    All ({allVendorEnquiries.length})
+                    <span>All</span>
+                    <span className="admin-tab-count">{allVendorEnquiries.length}</span>
                   </button>
                   <button
                     type="button"
-                    className={`btn ${activeEnquiryFilter === 'venue' ? 'btn-primary' : 'btn-outline-secondary'}`}
+                    className={`admin-segmented-tab ${activeEnquiryFilter === 'venue' ? 'active' : ''}`}
                     onClick={() => setActiveEnquiryFilter('venue')}
                   >
-                    Venues ({venueEnquiries.length})
+                    <span>Venues</span>
+                    <span className="admin-tab-count">{venueEnquiries.length}</span>
                   </button>
                   <button
                     type="button"
-                    className={`btn ${activeEnquiryFilter === 'catering' ? 'btn-primary' : 'btn-outline-secondary'}`}
+                    className={`admin-segmented-tab ${activeEnquiryFilter === 'catering' ? 'active' : ''}`}
                     onClick={() => setActiveEnquiryFilter('catering')}
                   >
-                    Catering ({cateringInquiries.length})
+                    <span>Catering</span>
+                    <span className="admin-tab-count">{cateringInquiries.length}</span>
                   </button>
                   <button
                     type="button"
-                    className={`btn ${activeEnquiryFilter === 'decorator' ? 'btn-primary' : 'btn-outline-secondary'}`}
+                    className={`admin-segmented-tab ${activeEnquiryFilter === 'decorator' ? 'active' : ''}`}
                     onClick={() => setActiveEnquiryFilter('decorator')}
                   >
-                    Decor ({decoratorEnquiries.length})
+                    <span>Decor</span>
+                    <span className="admin-tab-count">{decoratorEnquiries.length}</span>
                   </button>
                 </div>
               </div>
 
-              <Link to="/vendor/bookings" className="btn btn-sm btn-outline-primary fw-semibold">
-                Manage All &rarr;
+              <Link to="/vendor/bookings" className="admin-btn admin-btn-secondary admin-btn-sm">
+                <span>Manage All</span>
+                <FeatherIcon name="arrow-right" size={13} />
               </Link>
             </div>
             <div className="card-body p-0">
               {loading ? (
-                <div className="p-4 text-center text-muted">Loading customer requests…</div>
+                <div className="p-3"><AdminLoadingState message="Loading customer enquiries…" /></div>
               ) : filteredEnquiries.length === 0 ? (
-                <div className="p-4 text-center text-muted">
-                  No {activeEnquiryFilter !== 'all' ? activeEnquiryFilter : ''} customer enquiries received yet.
+                <div className="p-3">
+                  <AdminEmptyState
+                    icon="message-square"
+                    title={`No ${activeEnquiryFilter !== 'all' ? activeEnquiryFilter : ''} customer enquiries yet`}
+                    description="Incoming enquiries from couples will appear here for quick response."
+                  />
                 </div>
               ) : (
                 <div className="table-responsive">
-                  <table className="table table-hover mb-0">
+                  <table className="table table-hover align-middle mb-0">
                     <thead>
                       <tr>
                         <th>Customer</th>
-                        <th>Service / Type</th>
+                        <th>Service &amp; Category</th>
                         <th>Event Date</th>
                         <th>Status</th>
                         <th className="text-end">Action</th>
@@ -1040,35 +1331,22 @@ export default function DashboardPage({ role }) {
                             <div className="text-muted small">{item.customerEmail || item.customerPhone || '—'}</div>
                           </td>
                           <td>
-                            <div className="fw-semibold">{item.serviceName}</div>
-                            <span
-                              className="badge"
-                              style={{
-                                fontSize: '0.72rem',
-                                backgroundColor:
-                                  item.serviceCategory === 'venue'
-                                    ? '#2563eb'
-                                    : item.serviceCategory === 'catering'
-                                    ? '#059669'
-                                    : '#7c3aed',
-                                color: '#ffffff',
-                              }}
-                            >
+                            <div className="fw-semibold text-dark">{item.serviceName}</div>
+                            <span className={`admin-category-pill pill-${item.serviceCategory} mt-1`}>
                               {item.serviceTypeLabel}
                             </span>
                           </td>
                           <td>
-                            <div>{item.eventDate ? dateLabel(item.eventDate) : 'Date TBD'}</div>
+                            <div className="fw-medium text-dark">{item.eventDate ? dateLabel(item.eventDate) : 'Date TBD'}</div>
                             <div className="text-muted small">{item.guestCount ? `${item.guestCount} guests` : ''}</div>
                           </td>
                           <td>
-                            <span className={`badge badge-${item.status}`}>
-                              {item.status}
-                            </span>
+                            <AdminStatusBadge status={item.status} />
                           </td>
                           <td className="text-end">
-                            <Link to={item.manageUrl} className="btn btn-sm btn-primary py-1 px-2 fw-semibold">
-                              Respond &rarr;
+                            <Link to={item.manageUrl} className="admin-btn admin-btn-view admin-btn-sm">
+                              <FeatherIcon name="eye" size={13} />
+                              <span>Respond</span>
                             </Link>
                           </td>
                         </tr>
@@ -1082,28 +1360,52 @@ export default function DashboardPage({ role }) {
         </div>
 
         <div className="col-lg-4">
-          <div className="card">
+          <div className="card mb-0">
             <div className="card-header">
               <h5 className="card-title">Quick Workspace Actions</h5>
             </div>
             <div className="card-body d-flex flex-column gap-2">
-              <Link to="/vendor/services/add" className="btn btn-primary fw-semibold text-start py-2 px-3">
-                + Add Wedding Service (Venue / Catering / Decorator)
+              <Link to="/vendor/services/add" className="vendor-quick-action vendor-quick-action-primary">
+                <span className="d-flex align-items-center gap-2 text-white fw-semibold" style={{ fontSize: '0.875rem' }}>
+                  <FeatherIcon name="plus" size={15} />
+                  Add Wedding Service
+                </span>
+                <span>Venue, Catering or Decor</span>
               </Link>
-              <Link to="/vendor/services" className="btn btn-light border text-start py-2 px-3">
-                🏢 Manage My Services & Status
+              <Link to="/vendor/services" className="vendor-quick-action">
+                <span className="d-flex align-items-center gap-2 fw-semibold" style={{ color: '#1F2937', fontSize: '0.85rem' }}>
+                  <FeatherIcon name="briefcase" size={14} />
+                  Manage My Services
+                </span>
+                <span>Review listings, status &amp; availability</span>
               </Link>
-              <Link to="/vendor/bookings" className="btn btn-light border text-start py-2 px-3">
-                🏛️ Venue Enquiries ({venueEnquiries.length})
+              <Link to="/vendor/bookings" className="vendor-quick-action">
+                <span className="d-flex align-items-center gap-2 fw-semibold" style={{ color: '#1F2937', fontSize: '0.85rem' }}>
+                  <FeatherIcon name="map-pin" size={14} />
+                  Venue Enquiries
+                </span>
+                <span>{venueEnquiries.length} requests</span>
               </Link>
-              <Link to="/vendor/catering-bookings" className="btn btn-light border text-start py-2 px-3">
-                🍽️ Catering Enquiries ({cateringInquiries.length})
+              <Link to="/vendor/catering-bookings" className="vendor-quick-action">
+                <span className="d-flex align-items-center gap-2 fw-semibold" style={{ color: '#1F2937', fontSize: '0.85rem' }}>
+                  <FeatherIcon name="coffee" size={14} />
+                  Catering Enquiries
+                </span>
+                <span>{cateringInquiries.length} requests</span>
               </Link>
-              <Link to="/vendor/decorator-enquiries" className="btn btn-light border text-start py-2 px-3">
-                🎨 Decorator Enquiries ({decoratorEnquiries.length})
+              <Link to="/vendor/decorator-enquiries" className="vendor-quick-action">
+                <span className="d-flex align-items-center gap-2 fw-semibold" style={{ color: '#1F2937', fontSize: '0.85rem' }}>
+                  <FeatherIcon name="palette" size={14} />
+                  Decorator Enquiries
+                </span>
+                <span>{decoratorEnquiries.length} requests</span>
               </Link>
-              <Link to="/vendor/portfolio" className="btn btn-light border text-start py-2 px-3">
-                📷 Update Event Portfolio Album
+              <Link to="/vendor/portfolio" className="vendor-quick-action">
+                <span className="d-flex align-items-center gap-2 fw-semibold" style={{ color: '#1F2937', fontSize: '0.85rem' }}>
+                  <FeatherIcon name="image" size={14} />
+                  Event Portfolio
+                </span>
+                <span>Manage your event gallery</span>
               </Link>
             </div>
           </div>

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { createVenueEnquiry } from '../services/venueEnquiryService';
 
-export default function VenueEnquiryModal({ venue, onClose, onSuccess }) {
+export default function VenueEnquiryModal({ venue, initialDate = '', onClose, onSuccess }) {
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -16,13 +16,19 @@ export default function VenueEnquiryModal({ venue, onClose, onSuccess }) {
   const [email, setEmail] = useState(user?.email || '');
 
   const [eventType, setEventType] = useState('Wedding');
-  const [days, setDays] = useState([{ dayNumber: 1, eventDate: '', timeSlot: 'Full Day' }]);
+  const [days, setDays] = useState([{ dayNumber: 1, eventDate: initialDate || '', timeSlot: 'Full Day' }]);
 
   const [guestCount, setGuestCount] = useState(String(venue?.minimumGuests || 200));
   const [cateringRequired, setCateringRequired] = useState(true);
   const [decorationRequired, setDecorationRequired] = useState(true);
   const [roomsNeeded, setRoomsNeeded] = useState(String(venue?.complimentaryRooms?.guestRooms || 2));
   const [message, setMessage] = useState('');
+
+  const [requestVisit, setRequestVisit] = useState(true);
+  const [visitDate, setVisitDate] = useState('');
+  const [visitTime, setVisitTime] = useState('16:00');
+  const [visitVisitors, setVisitVisitors] = useState('2');
+  const [visitNotes, setVisitNotes] = useState('');
 
   const addDay = () => {
     setDays((prev) => [...prev, { dayNumber: prev.length + 1, eventDate: '', timeSlot: 'Full Day' }]);
@@ -43,8 +49,17 @@ export default function VenueEnquiryModal({ venue, onClose, onSuccess }) {
     });
   };
 
+  const isDateBlocked = (dateStr) => {
+    if (!dateStr) return false;
+    return (venue?.blockedDates || []).some((blocked) => {
+      const parsed = new Date(blocked);
+      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === dateStr;
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     if (!user) {
       navigate('/login');
       return;
@@ -60,10 +75,28 @@ export default function VenueEnquiryModal({ venue, onClose, onSuccess }) {
       return;
     }
 
+    const blockedDay = days.find((d) => isDateBlocked(d.eventDate));
+    if (blockedDay) {
+      setError(`${blockedDay.eventDate} is blocked/unavailable at this venue. Please select another date.`);
+      return;
+    }
+
     const gCount = Number(guestCount);
     if (!gCount || gCount < 1) {
       setError('Please enter a valid guest count in Section 3.');
       return;
+    }
+
+    if (requestVisit) {
+      if (!visitDate || !visitTime) {
+        setError('Please select your preferred Venue Visit Date and Time in Section 2 (or uncheck the visit request).');
+        return;
+      }
+      const visitDateTime = new Date(`${visitDate}T${visitTime}:00`);
+      if (Number.isNaN(visitDateTime.getTime()) || visitDateTime <= new Date()) {
+        setError('Venue Visit Date and Time must be in the future.');
+        return;
+      }
     }
 
     setLoading(true);
@@ -102,6 +135,17 @@ export default function VenueEnquiryModal({ venue, onClose, onSuccess }) {
         userEmail: email.trim(),
         userPhone: phone.trim(),
         whatsappNumber: phone.trim(),
+        ...(requestVisit
+          ? {
+              visitRequest: {
+                requested: true,
+                preferredDate: visitDate,
+                preferredTime: visitTime,
+                visitorCount: Number(visitVisitors || 2),
+                message: visitNotes.trim(),
+              },
+            }
+          : {}),
       };
 
       await createVenueEnquiry(payload);
@@ -206,12 +250,15 @@ export default function VenueEnquiryModal({ venue, onClose, onSuccess }) {
                       <div className="col-md-6">
                         <input
                           type="date"
-                          className="form-control form-control-sm"
+                          className={`form-control form-control-sm ${isDateBlocked(day.eventDate) ? 'is-invalid' : ''}`}
                           value={day.eventDate}
                           min={new Date().toISOString().slice(0, 10)}
                           onChange={(e) => handleDayChange(idx, 'eventDate', e.target.value)}
                           required
                         />
+                        {isDateBlocked(day.eventDate) && (
+                          <small className="text-danger d-block mt-1">This date is blocked / unavailable.</small>
+                        )}
                       </div>
                       <div className="col-md-6">
                         <select className="form-select form-select-sm" value={day.timeSlot} onChange={(e) => handleDayChange(idx, 'timeSlot', e.target.value)} required>
@@ -226,7 +273,64 @@ export default function VenueEnquiryModal({ venue, onClose, onSuccess }) {
               </div>
             </div>
 
-            <div className="p-3 rounded-3 border mb-3" style={{ borderColor: 'var(--vv-border)' }}>
+              <div className="p-3 rounded-3 vv-surface-sage mb-3 border" style={{ borderColor: 'var(--vv-border-sky)' }}>
+                <label className="form-check-label d-flex align-items-center gap-2 fw-bold small mb-2" style={{ cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    className="form-check-input"
+                    checked={requestVisit}
+                    onChange={(e) => setRequestVisit(e.target.checked)}
+                  />
+                  <span>Request Venue Site Visit (Recommended before quotation)</span>
+                </label>
+                {requestVisit && (
+                  <div className="row g-2">
+                    <div className="col-md-4">
+                      <label className="form-label small fw-semibold mb-1">Visit Date *</label>
+                      <input
+                        type="date"
+                        className="form-control form-control-sm"
+                        min={new Date().toISOString().slice(0, 10)}
+                        value={visitDate}
+                        onChange={(e) => setVisitDate(e.target.value)}
+                        required={requestVisit}
+                      />
+                    </div>
+                    <div className="col-md-4">
+                      <label className="form-label small fw-semibold mb-1">Preferred Time *</label>
+                      <input
+                        type="time"
+                        className="form-control form-control-sm"
+                        value={visitTime}
+                        onChange={(e) => setVisitTime(e.target.value)}
+                        required={requestVisit}
+                      />
+                    </div>
+                    <div className="col-md-4">
+                      <label className="form-label small fw-semibold mb-1">Visitors</label>
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        min="1"
+                        max="20"
+                        value={visitVisitors}
+                        onChange={(e) => setVisitVisitors(e.target.value)}
+                      />
+                    </div>
+                    <div className="col-12">
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="Optional visit notes (e.g. would like to inspect mandap lawn & bridal suite)…"
+                        value={visitNotes}
+                        onChange={(e) => setVisitNotes(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3 rounded-3 border mb-3" style={{ borderColor: 'var(--vv-border)' }}>
               <h3 className="h6 fw-bold mb-2">3. Guests &amp; Add-ons</h3>
               <div className="row g-2">
                 <div className="col-md-6">

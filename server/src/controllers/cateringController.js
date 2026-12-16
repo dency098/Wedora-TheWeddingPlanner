@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Catering = require('../models/Catering');
+const { notifyServiceModerationEvent } = require('../utils/notificationEmailService');
 
 const respondError = (res, status, message) => res.status(status).json({ success: false, message });
 const isObjectId = (value) => mongoose.isValidObjectId(value);
@@ -7,6 +8,11 @@ const isObjectId = (value) => mongoose.isValidObjectId(value);
 const publicCateringFilter = { approvalStatus: 'approved', isActive: true };
 
 const validateCateringInput = (body) => {
+  if ((!body.awards || body.awards.length === 0) && body.awardsAchievements) {
+    body.awards = Array.isArray(body.awardsAchievements)
+      ? body.awardsAchievements
+      : body.awardsAchievements.split(',').map((award) => award.trim()).filter(Boolean);
+  }
   if (!body.contactPerson && body.contactPersonName) {
     body.contactPerson = body.contactPersonName;
   }
@@ -96,7 +102,7 @@ const listAdminCatering = async (req, res, next) => {
       filter.approvalStatus = approvalStatus;
     }
     const caterings = await Catering.find(filter)
-      .populate('vendor', 'name businessName email')
+      .populate('vendor', 'name businessName email phone')
       .populate('venue', 'venueName')
       .sort({ createdAt: -1 })
       .lean();
@@ -113,7 +119,15 @@ const createCatering = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Please correct the catering details.', errors });
     }
     const data = pickFields(req.body, editableFields);
-    const catering = await Catering.create({ ...data, vendor: req.user.id, approvalStatus: 'pending' });
+    const catering = await Catering.create({ ...data, vendor: req.user.id, approvalStatus: 'pending', isActive: false });
+    await notifyServiceModerationEvent({
+      action: 'submitted',
+      serviceType: 'catering',
+      serviceName: catering.companyName,
+      city: catering.city,
+      vendorRef: req.user.id,
+      serviceId: catering._id,
+    });
     return res.status(201).json({ success: true, message: 'Catering service submitted for review.', data: catering });
   } catch (error) {
     return next(error);
@@ -130,7 +144,7 @@ const updateCatering = async (req, res, next) => {
     const catering = await Catering.findOne({ _id: req.params.id, vendor: req.user.id });
     if (!catering) return respondError(res, 404, 'Catering service not found.');
     
-    Object.assign(catering, data, { approvalStatus: 'pending' }); // Reset approval status on edit
+    Object.assign(catering, data, { approvalStatus: 'pending', isActive: false }); // Reset approval status on edit
     await catering.save();
     return res.json({ success: true, message: 'Catering service updated and submitted for review.', data: catering });
   } catch (error) {
@@ -169,6 +183,15 @@ const moderateCatering = async (req, res, next) => {
     };
     const catering = await Catering.findByIdAndUpdate(req.params.id, { $set: update }, { new: true });
     if (!catering) return respondError(res, 404, 'Catering not found.');
+    await notifyServiceModerationEvent({
+      action: approvalStatus,
+      serviceType: 'catering',
+      serviceName: catering.companyName,
+      city: catering.city,
+      vendorRef: catering.vendor,
+      rejectionReason: catering.rejectionReason,
+      serviceId: catering._id,
+    });
     return res.json({ success: true, message: `Catering service ${approvalStatus}.`, data: catering });
   } catch (error) {
     return next(error);

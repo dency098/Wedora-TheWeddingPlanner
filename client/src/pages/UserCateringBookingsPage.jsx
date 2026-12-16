@@ -3,6 +3,9 @@ import { Link, useLocation } from 'react-router-dom';
 import UserPortalLayout from '../components/user/UserPortalLayout';
 import WedoraPageBanner from '../components/user/WedoraPageBanner';
 import { getUserCateringInquiries } from '../services/cateringInquiryService';
+import { getChatUnreadCounts } from '../services/chatService';
+import ChatTriggerButton from '../components/ChatTriggerButton';
+import InquiryChatDrawer from '../components/InquiryChatDrawer';
 
 export default function UserCateringBookingsPage() {
   const location = useLocation();
@@ -10,12 +13,19 @@ export default function UserCateringBookingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice] = useState(location.state?.notice || '');
+  const [unreadMap, setUnreadMap] = useState({});
+  const [chatTarget, setChatTarget] = useState(null);
 
   useEffect(() => {
     let active = true;
-    getUserCateringInquiries()
-      .then((result) => {
-        if (active) setInquiries(result || []);
+    Promise.all([
+      getUserCateringInquiries(),
+      getChatUnreadCounts('catering').catch(() => ({ byInquiry: {} })),
+    ])
+      .then(([result, unreadData]) => {
+        if (!active) return;
+        setInquiries(result || []);
+        setUnreadMap(unreadData?.byInquiry || {});
       })
       .catch((apiError) => {
         if (active) setError(apiError.response?.data?.message || 'Could not load your catering inquiries.');
@@ -64,7 +74,10 @@ export default function UserCateringBookingsPage() {
       {!loading && inquiries.length > 0 && (
         <div className="d-flex flex-column gap-3">
           {inquiries.map((inquiry) => (
-            <article className="vv-card p-4" key={inquiry._id}>
+            <article
+              className={`vv-card p-4 ${['confirmed', 'advance_paid', 'tasting_ok', 'completed'].includes(inquiry.status) ? 'vv-booking-card--confirmed' : ''}`}
+              key={inquiry._id}
+            >
               <div className="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                 <div>
                   <span className="vv-kicker vv-kicker-sky">
@@ -75,7 +88,19 @@ export default function UserCateringBookingsPage() {
                     Vendor: {inquiry.vendor?.businessName || inquiry.vendor?.name || inquiry.catering?.companyName || 'Caterer'}
                   </small>
                 </div>
-                <span className={`vv-status-badge vv-status-${inquiry.status}`}>{inquiry.status.replace('_', ' ')}</span>
+                <div className="d-flex align-items-center gap-2 flex-wrap">
+                  <ChatTriggerButton
+                    label="Chat with Vendor"
+                    unreadCount={unreadMap[`catering:${inquiry._id}`] || 0}
+                    onClick={() =>
+                      setChatTarget({
+                        inquiryId: inquiry._id,
+                        counterpartName: inquiry.catering?.companyName || inquiry.vendor?.businessName || 'Catering Vendor',
+                      })
+                    }
+                  />
+                  <span className={`vv-status-badge vv-status-${inquiry.status}`}>{inquiry.status.replace('_', ' ')}</span>
+                </div>
               </div>
 
               <div className="d-flex flex-wrap gap-2 mb-3">
@@ -102,6 +127,22 @@ export default function UserCateringBookingsPage() {
           ))}
         </div>
       )}
+
+      <InquiryChatDrawer
+        isOpen={Boolean(chatTarget)}
+        onClose={() => setChatTarget(null)}
+        serviceType="catering"
+        inquiryId={chatTarget?.inquiryId}
+        counterpartName={chatTarget?.counterpartName}
+        viewerRole="user"
+        onMessagesRead={(type, id) =>
+          setUnreadMap((prev) => {
+            const key = `${type}:${id}`;
+            if (!prev[key]) return prev;
+            return { ...prev, [key]: 0 };
+          })
+        }
+      />
     </UserPortalLayout>
   );
 }

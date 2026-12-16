@@ -21,6 +21,7 @@ const {
   requestEnquiryVisit,
   respondToEnquiryVisit,
   confirmEnquiryVisitProposal,
+  confirmVisitInterest,
   getUserEnquiries: getUserVenueEnquiries,
 } = require('../src/controllers/venueEnquiryController');
 
@@ -337,22 +338,6 @@ test('End-to-End Multi-Date Wedding Schedule, Quotations, and Venue Availability
     assert.equal(revisedQuoteRes.statusCode, 200);
     assert.equal(revisedQuoteRes.body.data.quotation.revisionNumber, 2);
 
-    const prematureVisit = await invoke(requestEnquiryVisit, {
-      user: { id: user._id.toString(), role: 'user' },
-      params: { id: enquiryId },
-      body: { preferredDate: dateAfterDays(60), preferredTime: '14:30', visitorCount: 3 },
-    });
-    assert.equal(prematureVisit.statusCode, 409);
-
-    const userAcceptRes = await invoke(respondVenueQuotationUser, {
-      user: { id: user._id.toString(), role: 'user' },
-      params: { id: enquiryId },
-      body: { action: 'accept' },
-    });
-    assert.equal(userAcceptRes.statusCode, 200);
-    assert.equal(userAcceptRes.body.data.quotation.quotationStatus, 'accepted');
-    assert.equal(await VenueBooking.countDocuments({ venue: venue._id }), 0);
-
     const invalidVisitRes = await invoke(requestEnquiryVisit, {
       user: { id: user._id.toString(), role: 'user' },
       params: { id: enquiryId },
@@ -409,18 +394,42 @@ test('End-to-End Multi-Date Wedding Schedule, Quotations, and Venue Availability
     assert.equal(confirmedVisitRes.body.data.visit.status, 'accepted');
     assert.equal(confirmedVisitRes.body.data.visit.preferredTime, '16:00');
 
+    const blockedAcceptBeforeVisitConfirm = await invoke(respondVenueQuotationUser, {
+      user: { id: user._id.toString(), role: 'user' },
+      params: { id: enquiryId },
+      body: { action: 'accept' },
+    });
+    assert.equal(blockedAcceptBeforeVisitConfirm.statusCode, 409);
+
+    const interestConfirmedRes = await invoke(confirmVisitInterest, {
+      user: { id: user._id.toString(), role: 'user' },
+      params: { id: enquiryId },
+      body: { interested: true, notes: 'Loved the main hall and lawn!' },
+    });
+    assert.equal(interestConfirmedRes.statusCode, 200);
+    assert.equal(interestConfirmedRes.body.data.visit.userInterestConfirmed, true);
+
+    const userAcceptRes = await invoke(respondVenueQuotationUser, {
+      user: { id: user._id.toString(), role: 'user' },
+      params: { id: enquiryId },
+      body: { action: 'accept' },
+    });
+    assert.equal(userAcceptRes.statusCode, 200);
+    assert.equal(userAcceptRes.body.data.quotation.quotationStatus, 'accepted');
+    assert.equal(await VenueBooking.countDocuments({ venue: venue._id }), 0);
+
     const persistedUserEnquiries = await invoke(getUserVenueEnquiries, {
       user: { id: user._id.toString(), role: 'user' },
     });
     const persistedEnquiry = persistedUserEnquiries.body.data.find((item) => item._id.toString() === enquiryId);
-    assert.equal(persistedEnquiry.visit.status, 'accepted');
+    assert.equal(persistedEnquiry.visit.status, 'completed');
     assert.equal(persistedEnquiry.response.eventAvailabilities.length, 3);
     assert.equal(persistedEnquiry.quotation.quotationStatus, 'accepted');
     const persistedVendorEnquiries = await invoke(getVendorVenueEnquiries, {
       user: { id: vendor._id.toString(), role: 'vendor' },
     });
     const persistedVendorEnquiry = persistedVendorEnquiries.body.data.find((item) => item._id.toString() === enquiryId);
-    assert.equal(persistedVendorEnquiry.visit.status, 'accepted');
+    assert.equal(persistedVendorEnquiry.visit.status, 'completed');
     assert.equal(persistedVendorEnquiry.visit.proposedTime, '16:00');
     assert.equal(persistedVendorEnquiry.response.eventAvailabilities.length, 3);
 

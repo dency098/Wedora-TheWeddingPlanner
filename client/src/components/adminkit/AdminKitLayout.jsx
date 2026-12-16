@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Outlet, useLocation, Link } from 'react-router-dom';
 import AdminKitSidebar from './AdminKitSidebar';
 import AdminKitNavbar from './AdminKitNavbar';
@@ -6,31 +6,27 @@ import '../../styles/adminkit.css';
 
 export default function AdminKitLayout({ role = 'admin', children }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileOpenPath, setMobileOpenPath] = useState(null);
   const location = useLocation();
-
-  // Close mobile drawer on route navigation
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [location.pathname]);
+  const mobileOpen = mobileOpenPath === location.pathname;
 
   const handleToggleSidebar = () => {
     // If on mobile screen (< 992px), toggle mobileOpen drawer
     if (window.innerWidth < 992) {
-      setMobileOpen((prev) => !prev);
+      setMobileOpenPath((prev) => (prev === location.pathname ? null : location.pathname));
     } else {
       setSidebarCollapsed((prev) => !prev);
     }
   };
 
   return (
-    <div className="adminkit-dashboard">
+    <div className="adminkit-dashboard admin-role">
       <div className="wrapper">
         {/* Mobile backdrop */}
         {mobileOpen && (
           <div
             className="sidebar-backdrop"
-            onClick={() => setMobileOpen(false)}
+            onClick={() => setMobileOpenPath(null)}
             aria-hidden="true"
           />
         )}
@@ -40,7 +36,7 @@ export default function AdminKitLayout({ role = 'admin', children }) {
           role={role}
           isCollapsed={sidebarCollapsed}
           mobileOpen={mobileOpen}
-          onToggleMobile={() => setMobileOpen(false)}
+          onToggleMobile={() => setMobileOpenPath(null)}
         />
 
         {/* Main Work Area */}

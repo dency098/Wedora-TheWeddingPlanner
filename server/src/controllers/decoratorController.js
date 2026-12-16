@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Decorator = require('../models/Decorator');
 const Notification = require('../models/Notification');
+const { notifyServiceModerationEvent } = require('../utils/notificationEmailService');
 
 const respondError = (res, status, message) => res.status(status).json({ success: false, message });
 const isObjectId = (value) => mongoose.isValidObjectId(value);
@@ -34,6 +35,25 @@ const validateDecoratorInput = (body) => {
     errors.startingPrice = 'Starting price is required.';
   }
 
+  for (const field of ['minGuests', 'maxGuests']) {
+    if (body[field] !== undefined && body[field] !== '') {
+      const number = Number(body[field]);
+      if (!Number.isInteger(number) || number < 1) {
+        errors[field] = `${field} must be a positive whole number.`;
+      }
+    }
+  }
+
+  if (
+    !errors.minGuests &&
+    !errors.maxGuests &&
+    body.minGuests !== undefined &&
+    body.maxGuests !== undefined &&
+    Number(body.maxGuests) < Number(body.minGuests)
+  ) {
+    errors.maxGuests = 'Maximum guests must be greater than or equal to minimum guests.';
+  }
+
   if (!Array.isArray(body.decorationServices) || body.decorationServices.length === 0) {
     errors.decorationServices = 'Select at least one decoration service.';
   }
@@ -65,6 +85,7 @@ const editableFields = [
   'maxBudget',
   'customQuoteAvailable',
   'packages',
+  'pdfBrochures',
   'addOns',
   'minGuests',
   'maxGuests',
@@ -161,6 +182,16 @@ const createDecorator = async (req, res, next) => {
       ...data,
       vendor: req.user.id,
       approvalStatus: 'pending',
+      isActive: false,
+    });
+
+    await notifyServiceModerationEvent({
+      action: 'submitted',
+      serviceType: 'decorator',
+      serviceName: decorator.businessName,
+      city: decorator.city,
+      vendorRef: req.user.id,
+      serviceId: decorator._id,
     });
 
     return res.status(201).json({ success: true, message: 'Decorator service submitted for approval.', data: decorator });
@@ -181,7 +212,7 @@ const updateDecorator = async (req, res, next) => {
     const decorator = await Decorator.findOne({ _id: req.params.id, vendor: req.user.id });
     if (!decorator) return respondError(res, 404, 'Decorator service not found.');
 
-    Object.assign(decorator, data, { approvalStatus: 'pending', rejectionReason: '' });
+    Object.assign(decorator, data, { approvalStatus: 'pending', isActive: false, rejectionReason: '' });
     await decorator.save();
 
     return res.json({ success: true, message: 'Decorator service updated and resubmitted for approval.', data: decorator });
@@ -261,6 +292,7 @@ const moderateDecorator = async (req, res, next) => {
     if (!decorator) return respondError(res, 404, 'Decorator service not found.');
 
     decorator.approvalStatus = status;
+    decorator.isActive = status === 'approved';
     if (status === 'rejected') {
       decorator.rejectionReason = rejectionReason || 'Information provided did not meet requirements.';
     } else {
@@ -282,6 +314,16 @@ const moderateDecorator = async (req, res, next) => {
       recipient: decorator.vendor,
       recipientRole: 'vendor',
       message: notifMessage,
+    });
+
+    await notifyServiceModerationEvent({
+      action: status,
+      serviceType: 'decorator',
+      serviceName: decorator.businessName,
+      city: decorator.city,
+      vendorRef: decorator.vendor,
+      rejectionReason: decorator.rejectionReason,
+      serviceId: decorator._id,
     });
 
     return res.json({ success: true, message: `Decorator service ${status}.`, data: decorator });

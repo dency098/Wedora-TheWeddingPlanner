@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import UserPortalLayout from '../components/user/UserPortalLayout';
 import WedoraPageBanner from '../components/user/WedoraPageBanner';
 import { OrnamentalDivider } from '../components/user/VivaahMotifs';
-import { getUserVenueBookings } from '../services/bookingService';
 import { getUserVenueEnquiries } from '../services/venueEnquiryService';
 import { getUserCateringInquiries } from '../services/cateringInquiryService';
 import { getUserDecoratorEnquiries } from '../services/decoratorEnquiryService';
@@ -21,17 +20,13 @@ export default function UserBudgetDashboardPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      getUserVenueBookings().catch(() => []),
       getUserVenueEnquiries().catch(() => []),
       getUserCateringInquiries().catch(() => []),
       getUserDecoratorEnquiries().catch(() => []),
     ])
-      .then(([vBook, vEnq, caterings, decorators]) => {
+      .then(([vEnq, caterings, decorators]) => {
         if (!active) return;
-        const mergedVenues = Array.from(
-          new Map([...(vBook || []), ...(vEnq || [])].map((item) => [item._id, item])).values()
-        );
-        setVenueItems(mergedVenues);
+        setVenueItems(vEnq || []);
         setCateringInquiries(caterings || []);
         setDecoratorEnquiries(decorators || []);
       })
@@ -52,7 +47,17 @@ export default function UserBudgetDashboardPage() {
   const activeDecorators = decoratorEnquiries.filter((d) => !['cancelled', 'rejected'].includes(d.status));
 
   const venueTotal = activeVenues.reduce(
-    (acc, curr) => acc + Number(curr.quotation?.finalPayableAmount || curr.quotation?.totalEstimatedAmount || curr.quotation?.estimatedTotal || curr.estimatedPrice || 0),
+    (acc, curr) =>
+      acc +
+      Number(
+        curr.quotation?.finalPayableAmountAfterDiscount ??
+          curr.quotation?.finalPayableAmount ??
+          curr.quotation?.totalEstimatedAmount ??
+          curr.quotation?.estimatedTotal ??
+          curr.estimatedPrice ??
+          curr.response?.estimatedPrice ??
+          0
+      ),
     0
   );
   const cateringTotal = activeCatering.reduce(
@@ -148,7 +153,14 @@ export default function UserBudgetDashboardPage() {
                 ) : (
                   <div className="d-flex flex-column gap-2">
                     {activeVenues.map((booking) => {
-                      const amount = booking.quotation?.finalPayableAmount || booking.quotation?.totalEstimatedAmount || booking.quotation?.estimatedTotal || booking.estimatedPrice || 0;
+                      const amount =
+                        booking.quotation?.finalPayableAmountAfterDiscount ??
+                        booking.quotation?.finalPayableAmount ??
+                        booking.quotation?.totalEstimatedAmount ??
+                        booking.quotation?.estimatedTotal ??
+                        booking.estimatedPrice ??
+                        booking.response?.estimatedPrice ??
+                        0;
                       return (
                         <div className="p-3 rounded-3 vv-surface-soft-pink small" key={booking._id}>
                           <div className="d-flex justify-content-between align-items-start gap-2 mb-1">

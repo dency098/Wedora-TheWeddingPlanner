@@ -11,7 +11,8 @@ export default function AdminKitSidebar({ role, isCollapsed, mobileOpen, onToggl
   const [openSections, setOpenSections] = useState({
     services: location.pathname.startsWith('/vendor/services') ||
               location.pathname.startsWith('/vendor/venues') ||
-              location.pathname.startsWith('/vendor/catering'),
+              location.pathname.startsWith('/vendor/catering') ||
+              location.pathname.startsWith('/vendor/decorators'),
     bookings: location.pathname.startsWith('/vendor/bookings') ||
               location.pathname.startsWith('/vendor/catering-bookings') ||
               location.pathname.startsWith('/vendor/decorator-enquiries'),
@@ -53,8 +54,9 @@ export default function AdminKitSidebar({ role, isCollapsed, mobileOpen, onToggl
                   end
                   className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                   onClick={handleLinkClick}
+                  title="Dashboard Overview"
                 >
-                  <FeatherIcon name="sliders" size={17} />
+                  <FeatherIcon name="grid" size={17} />
                   <span>Overview</span>
                 </NavLink>
               </li>
@@ -66,6 +68,7 @@ export default function AdminKitSidebar({ role, isCollapsed, mobileOpen, onToggl
                   to="/admin/venues"
                   className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                   onClick={handleLinkClick}
+                  title="Wedding Venues"
                 >
                   <FeatherIcon name="map-pin" size={17} />
                   <span>Wedding Venues</span>
@@ -77,6 +80,7 @@ export default function AdminKitSidebar({ role, isCollapsed, mobileOpen, onToggl
                   to="/admin/catering"
                   className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                   onClick={handleLinkClick}
+                  title="Catering Services"
                 >
                   <FeatherIcon name="coffee" size={17} />
                   <span>Catering Services</span>
@@ -88,8 +92,9 @@ export default function AdminKitSidebar({ role, isCollapsed, mobileOpen, onToggl
                   to="/admin/decorators"
                   className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                   onClick={handleLinkClick}
+                  title="Wedding Decorators"
                 >
-                  <FeatherIcon name="grid" size={17} />
+                  <FeatherIcon name="palette" size={17} />
                   <span>Wedding Decorators</span>
                 </NavLink>
               </li>
@@ -101,9 +106,48 @@ export default function AdminKitSidebar({ role, isCollapsed, mobileOpen, onToggl
                   to="/admin/bookings"
                   className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                   onClick={handleLinkClick}
+                  title="Bookings"
                 >
                   <FeatherIcon name="calendar" size={17} />
-                  <span>Venue Bookings</span>
+                  <span>Bookings</span>
+                </NavLink>
+              </li>
+
+              <li className="sidebar-item">
+                <NavLink
+                  to="/admin/enquiries"
+                  className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                  onClick={handleLinkClick}
+                  title="All Enquiries"
+                >
+                  <FeatherIcon name="message-square" size={17} />
+                  <span>All Enquiries</span>
+                </NavLink>
+              </li>
+
+              <li className="sidebar-header">Community &amp; Trust</li>
+
+              <li className="sidebar-item">
+                <NavLink
+                  to="/admin/users"
+                  className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                  onClick={handleLinkClick}
+                  title="Users & Vendors"
+                >
+                  <FeatherIcon name="users" size={17} />
+                  <span>Users &amp; Vendors</span>
+                </NavLink>
+              </li>
+
+              <li className="sidebar-item">
+                <NavLink
+                  to="/admin/reviews"
+                  className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                  onClick={handleLinkClick}
+                  title="Review Moderation"
+                >
+                  <FeatherIcon name="star" size={17} />
+                  <span>Review Moderation</span>
                 </NavLink>
               </li>
             </>
@@ -117,8 +161,9 @@ export default function AdminKitSidebar({ role, isCollapsed, mobileOpen, onToggl
                   end
                   className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                   onClick={handleLinkClick}
+                  title="Dashboard"
                 >
-                  <FeatherIcon name="sliders" size={17} />
+                  <FeatherIcon name="grid" size={17} />
                   <span>Dashboard</span>
                 </NavLink>
               </li>
@@ -165,6 +210,15 @@ export default function AdminKitSidebar({ role, isCollapsed, mobileOpen, onToggl
                         onClick={handleLinkClick}
                       >
                         Catering Packages
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink
+                        to="/vendor/services/add?serviceType=decorator"
+                        className={({ isActive }) => `sidebar-link ${isActive && location.search.includes('serviceType=decorator') ? 'active' : ''}`}
+                        onClick={handleLinkClick}
+                      >
+                        Wedding Decor
                       </NavLink>
                     </li>
                     <li>
@@ -248,9 +302,10 @@ export default function AdminKitSidebar({ role, isCollapsed, mobileOpen, onToggl
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={handleLinkClick}
+                    title="View Public Profile"
                   >
                     <FeatherIcon name="external-link" size={17} />
-                    <span>Public Profile ↗</span>
+                    <span>Public Profile</span>
                   </Link>
                 </li>
               )}
