@@ -211,10 +211,10 @@ export function initCardScrollAnimations() {
     scrollTimer = scheduleTimer(revealVisibleFallback, 450);
   };
 
-  window.addEventListener('scroll', handleScrollFailsafe, { passive: true });
+  document.addEventListener('scroll', handleScrollFailsafe, { passive: true, capture: true });
 
   return () => {
-    window.removeEventListener('scroll', handleScrollFailsafe);
+    document.removeEventListener('scroll', handleScrollFailsafe, { capture: true });
     observer?.disconnect();
     mutationObserver.disconnect();
     timers.forEach((timerId) => window.clearTimeout(timerId));

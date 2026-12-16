@@ -79,8 +79,7 @@ p {
 }
 
 .vvh-page,
-.vv-public,
-.vv-portal-content {
+.vv-public {
   overflow-x: clip;
 }
 
